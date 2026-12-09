@@ -13,6 +13,7 @@ import {
 import { supabase } from '@/lib/supabaseClient';
 import { Student } from '@/lib/mockData';
 import { getBeltStyle } from '@/lib/constants/belts';
+import { getLocalDateString } from '@/lib/dojoSettings';
 
 // ─── Web Audio Synthesizer ────────────────────────────────────────────────────
 class WebAudioSynthesizer {
@@ -150,7 +151,7 @@ export default function PelatihPhysicalTestsPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [studentSearch, setStudentSearch] = useState('');
-  const [studentAttendanceRate, setStudentAttendanceRate] = useState<number>(85);
+  const [studentAttendanceRate, setStudentAttendanceRate] = useState<number>(0);
   const [studentHistory, setStudentHistory] = useState<PhysicalTestRecordItem[]>([]);
   const [allTests, setAllTests] = useState<RawPhysicalTest[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(true);
@@ -158,7 +159,7 @@ export default function PelatihPhysicalTestsPage() {
 
   // Form Inputs
   const [metrics, setMetrics] = useState<PhysicalMetricsInput>(DEFAULT_METRICS);
-  const [testDate, setTestDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [testDate, setTestDate] = useState(() => getLocalDateString());
   const [notes, setNotes] = useState('');
   const [savingTest, setSavingTest] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -239,6 +240,8 @@ export default function PelatihPhysicalTestsPage() {
   // ─── Load Selected Student History & Attendance ──────────────────────────────
   useEffect(() => {
     if (!selectedStudent) return;
+    setMetrics(DEFAULT_METRICS);
+    setNotes('');
 
     let isMounted = true;
 
@@ -256,7 +259,7 @@ export default function PelatihPhysicalTestsPage() {
             const rate = Math.round((hadir / attData.length) * 100);
             setStudentAttendanceRate(rate);
           } else {
-            setStudentAttendanceRate(85); // reasonable default for new students
+            setStudentAttendanceRate(0);
           }
         }
 
@@ -565,9 +568,17 @@ export default function PelatihPhysicalTestsPage() {
         } else if (lbCategory === 'skipping') {
           shouldReplace = (t.skipping_sec || 0) > (existing.skipping_sec || 0);
         } else if (lbCategory === 'split') {
-          const valNew = ((t.split_front_cm || 0) + (t.split_side_cm || 0)) / 2;
-          const valOld = ((existing.split_front_cm || 0) + (existing.split_side_cm || 0)) / 2;
-          shouldReplace = valNew < valOld; // smaller cm distance is better
+          const hasNew = (t.split_front_cm || 0) > 0 || (t.split_side_cm || 0) > 0;
+          const hasOld = (existing.split_front_cm || 0) > 0 || (existing.split_side_cm || 0) > 0;
+          if (!hasNew) {
+            shouldReplace = false;
+          } else if (!hasOld) {
+            shouldReplace = true;
+          } else {
+            const valNew = ((t.split_front_cm || 0) + (t.split_side_cm || 0)) / 2;
+            const valOld = ((existing.split_front_cm || 0) + (existing.split_side_cm || 0)) / 2;
+            shouldReplace = valNew < valOld; // smaller cm distance is better
+          }
         } else if (lbCategory === 'core') {
           shouldReplace = (t.sit_up_30s || 0) > (existing.sit_up_30s || 0);
         }

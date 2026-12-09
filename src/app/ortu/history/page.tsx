@@ -15,6 +15,7 @@ export default function OrtuHistory() {
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'ujian' | 'turnamen'>('ujian');
+  const [selectedChildId, setSelectedChildId] = useState<string>('all');
 
   useEffect(() => {
     const load = async () => {
@@ -122,6 +123,31 @@ export default function OrtuHistory() {
           ))}
         </div>
 
+        {/* Child Filter if > 1 child */}
+        {students.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedChildId('all')}
+              className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--neu-border)]"
+              style={selectedChildId === 'all' ? { background: 'var(--neu-accent-grad)', color: '#fff' } : { background: 'var(--neu-surface)', color: 'var(--md-sys-color-on-surface-variant)' }}
+            >
+              Semua Anak
+            </button>
+            {students.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedChildId(s.id)}
+                className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--neu-border)]"
+                style={selectedChildId === s.id ? { background: 'var(--neu-accent-grad)', color: '#fff' } : { background: 'var(--neu-surface)', color: 'var(--md-sys-color-on-surface-variant)' }}
+              >
+                🥋 {s.full_name}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Tab Switcher — Neumorphic Segmented Control */}
         <div
           className="flex p-1.5 rounded-2xl gap-1 border border-[var(--neu-border)] w-fit"
@@ -157,7 +183,7 @@ export default function OrtuHistory() {
               </div>
             ) : (
               <div className="divide-y" style={{ borderColor: 'var(--neu-border)' }}>
-                {examParticipants.map((ep: ExamParticipant) => {
+                {examParticipants.filter(ep => selectedChildId === 'all' || ep.student_id === selectedChildId).map((ep: ExamParticipant) => {
                   const exam = getExamInfo(ep.exam_id);
                   const badgeStyle = resultBadge(ep.result);
                   return (
@@ -208,7 +234,7 @@ export default function OrtuHistory() {
               </div>
             ) : (
               <div className="divide-y" style={{ borderColor: 'var(--neu-border)' }}>
-                {tournamentParticipants.map((tp: TournamentParticipant) => {
+                {tournamentParticipants.filter(tp => selectedChildId === 'all' || tp.student_id === selectedChildId).map((tp: TournamentParticipant) => {
                   const tourn = getTournamentInfo(tp.tournament_id);
                   return (
                     <div key={tp.id} className="p-5 transition-all duration-200"

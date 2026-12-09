@@ -140,8 +140,12 @@ export default function LoginPage() {
         setLoading(false);
       } else {
         const role = response.role;
-        const targetRoute = role === 'owner' ? '/owner' : role === 'pelatih' ? '/pelatih' : role === 'ortu' ? '/ortu' : '/owner';
-        router.push(targetRoute);
+        if (role !== 'owner' && role !== 'pelatih' && role !== 'ortu') {
+          setError('Profil akun Anda tidak ditemukan atau belum memiliki peran yang valid. Hubungi Pengurus Dojo.');
+          setLoading(false);
+          return;
+        }
+        router.push(`/${role}`);
       }
     } catch {
       setError('Terjadi kesalahan saat masuk. Silakan coba lagi.');
@@ -175,59 +179,34 @@ export default function LoginPage() {
     }
 
     try {
-      const newReg = {
-        id: `reg-${crypto.randomUUID().slice(0, 8)}`,
-        full_name: regData.studentName.trim(),
-        dob: regData.dob,
-        gender: regData.gender,
-        birth_place: regData.birthPlace.trim(),
-        nik: regData.nik.trim(),
-        current_belt: regData.currentBelt,
-        weight: regData.weight ? Number(regData.weight) : undefined,
-        height: regData.height ? Number(regData.height) : undefined,
-        parent_name: regData.parentName.trim(),
-        parent_phone: regData.parentPhone.trim(),
-        parent_job: regData.parentJob.trim(),
-        address: regData.address.trim(),
-        status: 'menunggu',
-        submitted_at: new Date().toISOString(),
-      };
+      const res = await fetch('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          full_name: regData.studentName.trim(),
+          birth_date: regData.dob,
+          gender: regData.gender,
+          birth_place: regData.birthPlace.trim(),
+          nik: regData.nik.trim(),
+          weight: regData.weight ? Number(regData.weight) : null,
+          height: regData.height ? Number(regData.height) : null,
+          parent_name: regData.parentName.trim(),
+          parent_job: regData.parentJob.trim(),
+          phone: regData.parentPhone.trim(),
+          address: regData.address.trim(),
+          medical_history: '',
+        }),
+      });
 
-      // Resilient insert: coba dengan kolom gender, jika remote schema belum ter-migrate, fallback otomatis
-      let response = await supabase.from('registrations').insert(newReg) as any;
-      if (response && response.error && response.error.message?.includes('gender')) {
-        const { gender, ...fallbackReg } = newReg;
-        response = await supabase.from('registrations').insert(fallbackReg) as any;
-      }
-
-      if (response && response.error) {
-        setError(response.error.message);
+      const payload = await res.json();
+      if (!res.ok) {
+        setError(payload?.error || 'Gagal mengirim pendaftaran.');
         setLoading(false);
         return;
       }
 
-      // Notifikasi dikirimkan ke semua akun Owner asli di database
-      try {
-        const { data: owners } = await supabase.from('profiles').eq('role', 'owner').select('id');
-        const ownerIds = (owners && owners.length > 0) ? owners.map((o: any) => o.id) : ['user-owner-id'];
-
-        for (const ownerId of ownerIds) {
-          await supabase.from('notifications').insert({
-            id: `notif-reg-${newReg.id}-${String(ownerId).slice(0, 8)}`,
-            user_id: ownerId,
-            title: 'Pendaftaran Baru',
-            message: `${newReg.full_name} (${newReg.gender}, Sabuk ${newReg.current_belt}) telah didaftarkan secara publik oleh ${regData.parentName}. Silakan review di menu Pendaftaran.`,
-            type: 'umum',
-            is_read: false,
-            created_at: new Date().toISOString(),
-          });
-        }
-      } catch (notifErr) {
-        console.warn('Gagal membuat notifikasi owner:', notifErr);
-      }
-
       setSubmittedRegSummary({
-        id: newReg.id,
+        id: payload.id || `reg-${Date.now()}`,
         studentName: regData.studentName,
         gender: regData.gender,
         dob: regData.dob,

@@ -191,18 +191,21 @@ export default function OwnerStudents() {
       return;
     }
 
-    // Save class enrollment if a class was selected
+    // Save class enrollment: preserve multi-class enrollments if editing
     if (savedStudentId && selectedClassId) {
-      // Delete old enrollment first
-      await supabase.from('class_students').eq('student_id', savedStudentId).delete();
-      // Insert new enrollment
-      await supabase.from('class_students').insert({
-        student_id: savedStudentId,
-        class_id: selectedClassId,
-      });
-    } else if (savedStudentId && !selectedClassId) {
-      // Remove from any class if "Tidak Ada" selected
-      await supabase.from('class_students').eq('student_id', savedStudentId).delete();
+      const { data: existingEnroll } = await supabase
+        .from('class_students')
+        .select('class_id')
+        .eq('student_id', savedStudentId)
+        .eq('class_id', selectedClassId)
+        .maybeSingle();
+
+      if (!existingEnroll) {
+        await supabase.from('class_students').insert({
+          student_id: savedStudentId,
+          class_id: selectedClassId,
+        });
+      }
     }
 
     setIsModalOpen(false);
@@ -211,8 +214,16 @@ export default function OwnerStudents() {
 
   const handleDelete = async (id: string) => {
     if (confirm('Apakah Anda yakin ingin menghapus data siswa ini?')) {
-      await supabase.from('class_students').eq('student_id', id).delete();
-      await supabase.from('students').eq('id', id).delete();
+      const { error: csErr } = await supabase.from('class_students').eq('student_id', id).delete();
+      if (csErr) {
+        alert('Gagal menghapus relasi kelas siswa: ' + csErr.message);
+        return;
+      }
+      const { error: delErr } = await supabase.from('students').eq('id', id).delete();
+      if (delErr) {
+        alert('Gagal menghapus siswa (kemungkinan masih memiliki riwayat iuran/absensi/ujian): ' + delErr.message);
+        return;
+      }
       loadStudents();
     }
   };
@@ -221,7 +232,7 @@ export default function OwnerStudents() {
   const filteredStudents = students.filter(student => {
     const matchesSearch = student.full_name.toLowerCase().includes(search.toLowerCase()) ||
                           student.phone.includes(search);
-    const matchesBelt = beltFilter ? student.current_belt.includes(beltFilter) : true;
+    const matchesBelt = beltFilter ? student.current_belt.toLowerCase() === beltFilter.toLowerCase() : true;
     return matchesSearch && matchesBelt;
   });
 
@@ -452,7 +463,7 @@ export default function OwnerStudents() {
                             return (
                               <button
                                 type="button"
-                                onClick={() => router.push('/pelatih/physical-tests')}
+                                onClick={() => router.push('/owner/physical-tests')}
                                 className="text-xs px-2.5 py-1 rounded-xl border border-dashed border-[var(--neu-border)] opacity-60 hover:opacity-100 hover:border-[var(--md-sys-color-primary)] transition-all cursor-pointer"
                                 style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                                 title="Belum pernah mengikuti tes fisik. Klik untuk input tes."

@@ -13,8 +13,9 @@ export default function CurriculumPage() {
   const [materials, setMaterials] = useState<CurriculumMaterial[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // New technique form state
+  // New/Edit technique form state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingMaterialId, setEditingMaterialId] = useState<string | null>(null);
   const [techCategory, setTechCategory] = useState<'Kihon' | 'Kata' | 'Kumite'>('Kihon');
   const [techTitle, setTechTitle] = useState('');
   const [techDescription, setTechDescription] = useState('');
@@ -34,14 +35,44 @@ export default function CurriculumPage() {
 
   const filteredMaterials = materials.filter(m => m.belt_level === selectedBelt);
 
-  const handleAddMaterial = async (e: React.FormEvent) => {
+  const openAddModal = () => {
+    setEditingMaterialId(null);
+    setTechCategory('Kihon');
+    setTechTitle('');
+    setTechDescription('');
+    setTechVideo('');
+    setTechItems('');
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (mat: CurriculumMaterial) => {
+    const matchCategory = mat.title.match(/^\[(Kihon|Kata|Kumite)\]\s*(.*)$/);
+    const cat = (mat.category || (matchCategory ? matchCategory[1] : 'Kihon')) as 'Kihon' | 'Kata' | 'Kumite';
+    const title = matchCategory ? matchCategory[2] : mat.title;
+    let desc = mat.description || '';
+    let items = (mat.checklist_items || []).join('\n');
+    if (!items && desc.includes('[Syarat Penguasaan]:')) {
+      const parts = desc.split('[Syarat Penguasaan]:');
+      desc = parts[0].trim();
+      items = parts[1].split('\n').map(i => i.trim()).filter(Boolean).join('\n');
+    }
+    setEditingMaterialId(mat.id);
+    setTechCategory(cat);
+    setTechTitle(title);
+    setTechDescription(desc);
+    setTechVideo(mat.url || mat.video_url || '');
+    setTechItems(items);
+    setIsModalOpen(true);
+  };
+
+  const handleSaveMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
     const itemsArray = techItems.split('\n').map(i => i.trim()).filter(i => i.length > 0);
     const fullDescription = itemsArray.length > 0
       ? `${techDescription.trim()}\n\n[Syarat Penguasaan]:\n${itemsArray.join('\n')}`
       : techDescription.trim();
 
-    const newMaterial = {
+    const payload = {
       belt_level: selectedBelt,
       title: techCategory ? `[${techCategory}] ${techTitle}` : techTitle,
       type: techVideo ? 'video' : 'teks',
@@ -49,13 +80,17 @@ export default function CurriculumPage() {
       description: fullDescription,
     };
 
-    const { error } = await supabase.from('curriculum_materials').insert(newMaterial);
+    const { error } = editingMaterialId
+      ? await supabase.from('curriculum_materials').eq('id', editingMaterialId).update(payload)
+      : await supabase.from('curriculum_materials').insert(payload);
+
     if (error) {
       alert('Gagal menyimpan materi: ' + error.message);
       return;
     }
 
     setIsModalOpen(false);
+    setEditingMaterialId(null);
     setTechTitle('');
     setTechDescription('');
     setTechVideo('');
@@ -86,7 +121,7 @@ export default function CurriculumPage() {
             </p>
           </div>
           <button
-            onClick={() => setIsModalOpen(true)}
+            onClick={openAddModal}
             className="apple-btn px-5 py-2.5 text-sm font-semibold cursor-pointer inline-flex items-center gap-2"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
@@ -141,7 +176,7 @@ export default function CurriculumPage() {
               Belum ada materi kurikulum untuk Sabuk {selectedBelt}.
             </p>
             <button
-              onClick={() => setIsModalOpen(true)}
+              onClick={openAddModal}
               className="apple-btn px-4 py-2 text-xs font-semibold mt-3 cursor-pointer"
             >
               + Tambah Teknik Pertama
@@ -196,6 +231,14 @@ export default function CurriculumPage() {
                           </a>
                         )}
                         <button
+                          onClick={() => openEditModal(mat)}
+                          title="Edit materi"
+                          className="px-2.5 h-7 rounded-xl flex items-center justify-center text-xs opacity-70 hover:opacity-100 transition-all cursor-pointer"
+                          style={{ background: 'var(--neu-surface-low)', boxShadow: 'var(--neu-shadow-flat-sm)' }}
+                        >
+                          ✏️
+                        </button>
+                        <button
                           onClick={() => handleDeleteMaterial(mat.id)}
                           title="Hapus materi"
                           className="w-7 h-7 rounded-xl flex items-center justify-center text-xs opacity-60 hover:opacity-100 hover:text-red-500 transition-all cursor-pointer"
@@ -247,7 +290,7 @@ export default function CurriculumPage() {
           >
             <div className="flex items-center justify-between mb-5">
               <h3 className="text-xl font-bold tracking-tight" style={{ color: 'var(--md-sys-color-on-surface)' }}>
-                Tambah Silabus Sabuk {selectedBelt}
+                {editingMaterialId ? `Edit Silabus Sabuk ${selectedBelt}` : `Tambah Silabus Sabuk ${selectedBelt}`}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
@@ -257,7 +300,7 @@ export default function CurriculumPage() {
                 ✕
               </button>
             </div>
-            <form onSubmit={handleAddMaterial} className="space-y-4 text-xs">
+            <form onSubmit={handleSaveMaterial} className="space-y-4 text-xs">
               <div className="flex flex-col">
                 <label className="mb-1.5 font-bold uppercase tracking-wider" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Kategori Teknik</label>
                 <select

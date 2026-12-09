@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, rawClient } from '@/lib/supabaseClient';
 import { Profile } from '@/lib/mockData';
@@ -9,29 +9,33 @@ interface AuthContextType {
   user: any | null;
   profile: Profile | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: any }>;
+  signIn: (email: string, password: string) => Promise<{ error: any; role?: string | null }>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Helper to set cookie client-side securely
-const setCookie = (name: string, value: string, days = 7) => {
-  const date = new Date();
-  date.setTime(date.getTime() + days * 24 * 60 * 60 * 1000);
-  const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
-  document.cookie = `${name}=${encodeURIComponent(value)};expires=${date.toUTCString()};path=/;SameSite=Lax${isSecure ? ';Secure' : ''}`;
-};
-
-const deleteCookie = (name: string) => {
-  document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;SameSite=Lax;`;
-};
+async function syncServerSessionCookie(accessToken: string | null) {
+  try {
+    if (accessToken) {
+      await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+    } else {
+      await fetch('/api/auth/session', { method: 'DELETE' });
+    }
+  } catch {
+    // Non-blocking fallback; client-side guard still enforces access
+  }
+}
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
   const [user, setUser] = useState<any | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const lastFetchedUserId = useRef<string | null>(null);
 
   const fetchProfile = async (userId: string) => {
     try {
@@ -42,7 +46,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         .single();
       if (!error && data) {
         setProfile(data);
-        setCookie('user_role', data.role);
+        lastFetchedUserId.current = userId;
         return data.role;
       } else if (error) {
         console.error('fetchProfile error:', error.message);
@@ -54,39 +58,53 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
+    let mounted = true;
+
     const initializeAuth = async () => {
       try {
         const { data } = await supabase.auth.getSession();
+        if (!mounted) return;
         if (data?.session?.user) {
           setUser(data.session.user);
-          await fetchProfile(data.session.user.id);
+          await syncServerSessionCookie(data.session.access_token);
+          if (lastFetchedUserId.current !== data.session.user.id) {
+            await fetchProfile(data.session.user.id);
+          }
         } else {
           setUser(null);
           setProfile(null);
-          deleteCookie('user_role');
+          await syncServerSessionCookie(null);
         }
       } catch (err) {
         console.error('Failed to initialize auth', err);
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     };
 
     initializeAuth();
 
     const { data: authListener } = rawClient.auth.onAuthStateChange(async (event, session) => {
+      if (!mounted) return;
       if (session?.user) {
         setUser(session.user);
-        await fetchProfile(session.user.id);
-      } else if (event === 'SIGNED_OUT') {
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          await syncServerSessionCookie(session.access_token);
+        }
+        if (lastFetchedUserId.current !== session.user.id) {
+          await fetchProfile(session.user.id);
+        }
+      } else {
         setUser(null);
         setProfile(null);
-        deleteCookie('user_role');
+        lastFetchedUserId.current = null;
+        await syncServerSessionCookie(null);
       }
       setLoading(false);
     });
 
     return () => {
+      mounted = false;
       authListener?.subscription?.unsubscribe();
     };
   }, []);
@@ -94,13 +112,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signIn = async (email: string, password: string) => {
     setLoading(true);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    
+
     if (error) {
       setLoading(false);
       return { error, role: null };
     }
 
-    let role = null;
+    let role: string | null = null;
+    if (data?.session?.access_token) {
+      await syncServerSessionCookie(data.session.access_token);
+    }
     if (data?.user) {
       setUser(data.user);
       role = await fetchProfile(data.user.id);
@@ -114,7 +135,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     await supabase.auth.signOut();
     setUser(null);
     setProfile(null);
-    deleteCookie('user_role');
+    lastFetchedUserId.current = null;
+    await syncServerSessionCookie(null);
     setLoading(false);
     router.push('/login');
     router.refresh();

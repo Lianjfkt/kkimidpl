@@ -267,7 +267,6 @@ export default function OwnerTournaments() {
       const parentNotifications = students
         .filter(s => s.parent_id)
         .map(s => ({
-          id: `notif-${Date.now()}-${s.id}`,
           user_id: s.parent_id,
           title: 'Event Turnamen Baru',
           message: `Telah dibuka pendaftaran atlet untuk event turnamen "${name}" yang diadakan pada tanggal ${tourneyDate} di ${location}.`,
@@ -376,6 +375,7 @@ export default function OwnerTournaments() {
   };
 
   const handleMedalChange = async (partId: string, medal: 'emas' | 'perak' | 'perunggu' | 'none') => {
+    const prevMedal = medalState[partId];
     setMedalState(prev => ({ ...prev, [partId]: medal }));
     
     let { error } = await supabase.from('tournament_participants').eq('id', partId).update({
@@ -391,6 +391,7 @@ export default function OwnerTournaments() {
     }
 
     if (error) {
+      setMedalState(prev => ({ ...prev, [partId]: prevMedal }));
       alert(`Gagal memperbarui perolehan medali: ${error.message}`);
       return;
     }
@@ -402,7 +403,6 @@ export default function OwnerTournaments() {
       if (student && tourney && student.parent_id) {
         try {
           await supabase.from('notifications').insert({
-            id: `notif-${Date.now()}-${student.id}`,
             user_id: student.parent_id,
             title: 'Medali Turnamen!',
             message: `Selamat! ${student.full_name} berhasil memenangkan Medali ${medal.toUpperCase()} di turnamen ${tourney.name}.`,

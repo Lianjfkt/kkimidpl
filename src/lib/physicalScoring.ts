@@ -72,8 +72,9 @@ export function getAgeCategory(dob?: string): 'anak' | 'remaja' | 'dewasa' {
  * >= 40 cm = 0 points
  * Formula: max(0, min(100, 100 - (cm * 2.5)))
  */
-export function calculateSplitScore(cm: number): number {
-  if (cm <= 0) return 100;
+export function calculateSplitScore(cm?: number | null): number {
+  if (cm === null || cm === undefined || Number.isNaN(cm) || cm < 0) return 0;
+  if (cm === 0) return 100;
   const score = 100 - (cm * 2.5);
   return Math.max(0, Math.min(100, Math.round(score * 10) / 10));
 }
@@ -173,9 +174,11 @@ export function calculatePhysicalAssessment(
   // 4. Cardio & Footwork (skipping_sec)
   const cardioScore = Math.max(0, Math.min(100, Math.round(((metrics.skipping_sec || 0) / caps.skipping) * 100)));
 
-  // 5. Flexibility (average of inverted front and side splits)
-  const frontSplitScore = calculateSplitScore(metrics.split_front_cm || 0);
-  const sideSplitScore = calculateSplitScore(metrics.split_side_cm || 0);
+  // 5. Flexibility (average of inverted front and side splits; if both are null/undefined, score is 0)
+  const hasFront = metrics.split_front_cm !== null && metrics.split_front_cm !== undefined;
+  const hasSide = metrics.split_side_cm !== null && metrics.split_side_cm !== undefined;
+  const frontSplitScore = hasFront ? calculateSplitScore(metrics.split_front_cm) : 0;
+  const sideSplitScore = hasSide ? calculateSplitScore(metrics.split_side_cm) : 0;
   const flexibilityScore = Math.round(((frontSplitScore + sideSplitScore) / 2) * 10) / 10;
 
   // 6. Discipline (attendanceRate, clamped 0 - 100)
@@ -229,7 +232,7 @@ export function calculatePhysicalAssessment(
       score: disciplineScore,
       target: 75,
       unit: '%',
-      rawValue: Math.round(attendanceRate),
+      rawValue: Math.round(attendanceRate || 0),
     },
   ];
 

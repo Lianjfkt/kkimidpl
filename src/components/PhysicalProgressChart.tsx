@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 export interface PhysicalTestRecordItem {
   id: string;
@@ -18,14 +18,18 @@ export interface PhysicalTestRecordItem {
 
 export interface PhysicalProgressChartProps {
   records: PhysicalTestRecordItem[];
+  targetScore?: number;
   className?: string;
 }
 
 export default function PhysicalProgressChart({
   records = [],
+  targetScore = 75,
   className = '',
 }: PhysicalProgressChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const rawUid = useId();
+  const uid = rawUid.replace(/[^a-zA-Z0-9_-]/g, '');
 
   // Format date helper (ID locale)
   const formatDateShort = (dateStr: string) => {
@@ -135,7 +139,7 @@ export default function PhysicalProgressChart({
 
         <svg viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`} className="w-full h-auto select-none">
           <defs>
-            <filter id="single-dot-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <filter id={`single-dot-glow-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur stdDeviation="3" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
@@ -199,7 +203,7 @@ export default function PhysicalProgressChart({
             fill="#ef4444"
             stroke="#ffffff"
             strokeWidth="2"
-            filter="url(#single-dot-glow)"
+            filter={`url(#single-dot-glow-${uid})`}
           />
 
           {/* Data Callout Text */}
@@ -323,14 +327,14 @@ export default function PhysicalProgressChart({
       >
         <defs>
           {/* Gradient for area fill beneath line */}
-          <linearGradient id="progress-area-grad" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={`progress-area-grad-${uid}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#ef4444" stopOpacity="0.38" />
             <stop offset="85%" stopColor="#ef4444" stopOpacity="0.04" />
             <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
           </linearGradient>
 
           {/* Glow filter for crimson path */}
-          <filter id="progress-line-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <filter id={`progress-line-glow-${uid}`} x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="2.5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -339,7 +343,7 @@ export default function PhysicalProgressChart({
           </filter>
 
           {/* Dot highlight filter */}
-          <filter id="progress-dot-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <filter id={`progress-dot-glow-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="2" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -376,20 +380,29 @@ export default function PhysicalProgressChart({
           );
         })}
 
-        {/* Target 75 threshold annotation */}
+        {/* Target threshold annotation */}
+        <line
+          x1={padding.left}
+          y1={scoreToY(targetScore)}
+          x2={viewBoxWidth - padding.right}
+          y2={scoreToY(targetScore)}
+          stroke="rgba(56, 189, 248, 0.35)"
+          strokeWidth={1.2}
+          strokeDasharray="3 3"
+        />
         <text
           x={viewBoxWidth - padding.right}
-          y={scoreToY(75) - 4}
+          y={scoreToY(targetScore) - 4}
           textAnchor="end"
           fontSize="9"
-          fill="rgba(56, 189, 248, 0.55)"
+          fill="rgba(56, 189, 248, 0.75)"
           className="font-mono select-none"
         >
-          Target 75
+          Target {targetScore}
         </text>
 
         {/* Shaded Area Fill Beneath Curve */}
-        <path d={areaPathD} fill="url(#progress-area-grad)" className="transition-all duration-300" />
+        <path d={areaPathD} fill={`url(#progress-area-grad-${uid})`} className="transition-all duration-300" />
 
         {/* Smooth Crimson Curve */}
         <path
@@ -399,7 +412,7 @@ export default function PhysicalProgressChart({
           strokeWidth="2.75"
           strokeLinecap="round"
           strokeLinejoin="round"
-          filter="url(#progress-line-glow)"
+          filter={`url(#progress-line-glow-${uid})`}
           className="transition-all duration-300"
         />
 
@@ -447,7 +460,7 @@ export default function PhysicalProgressChart({
                 fill={isLast ? '#ff5252' : '#ef4444'}
                 stroke="#ffffff"
                 strokeWidth={isHovered ? 2 : 1.5}
-                filter="url(#progress-dot-glow)"
+                filter={`url(#progress-dot-glow-${uid})`}
               />
               {/* Hit area for easy tap/hover */}
               <circle cx={pt.x} cy={pt.y} r="18" fill="transparent" />

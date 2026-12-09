@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Navigation from '@/components/Navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { Student, StudentAttendance, ClassSession } from '@/lib/mockData';
+import { getLocalDateString, parseDateParts } from '@/lib/dojoSettings';
 import { useAuth } from '@/context/AuthContext';
 
 const MONTHS = [
@@ -28,6 +29,33 @@ export default function OrtuAttendance() {
   const [selectedChild, setSelectedChild] = useState('');
   const [monthFilter, setMonthFilter] = useState(new Date().getMonth() + 1);
   const [yearFilter, setYearFilter] = useState(new Date().getFullYear());
+  const [leaveDate, setLeaveDate] = useState(() => getLocalDateString());
+  const [leaveType, setLeaveType] = useState<'izin' | 'sakit'>('izin');
+  const [leaveNotes, setLeaveNotes] = useState('');
+  const [submittingLeave, setSubmittingLeave] = useState(false);
+  const [leaveMsg, setLeaveMsg] = useState<string | null>(null);
+
+  const handleSubmitLeave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedChild || !user?.id) return;
+    setSubmittingLeave(true);
+    setLeaveMsg(null);
+    const { error } = await supabase.from('leave_requests').insert({
+      student_id: selectedChild,
+      parent_id: user.id,
+      request_date: leaveDate,
+      reason_type: leaveType,
+      notes: leaveNotes.trim(),
+      status: 'pending',
+    });
+    setSubmittingLeave(false);
+    if (error) {
+      setLeaveMsg(`Gagal mengirim: ${error.message}`);
+    } else {
+      setLeaveMsg('✅ Pengajuan izin/sakit berhasil dikirim ke pelatih.');
+      setLeaveNotes('');
+    }
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -63,11 +91,12 @@ export default function OrtuAttendance() {
     classes.find(c => c.id === classId)?.name || classId;
 
   const filteredRecords = attendance.filter(a => {
-    const d = new Date(a.session_date);
+    const parts = parseDateParts(a.session_date);
+    if (!parts) return false;
     return (
       a.student_id === selectedChild &&
-      d.getMonth() + 1 === monthFilter &&
-      d.getFullYear() === yearFilter
+      parts.month === monthFilter &&
+      parts.year === yearFilter
     );
   });
 
@@ -78,7 +107,7 @@ export default function OrtuAttendance() {
     alpha: filteredRecords.filter(a => a.status === 'alpha').length,
   };
   const total = filteredRecords.length;
-  const pct = total > 0 ? Math.round((stats.hadir / total) * 100) : 100;
+  const pct = total > 0 ? Math.round((stats.hadir / total) * 100) : 0;
 
   const child = children.find(c => c.id === selectedChild);
 
@@ -251,6 +280,44 @@ export default function OrtuAttendance() {
                     })}
                 </div>
               )}
+            </div>
+
+            {/* Form Ajukan Izin / Sakit */}
+            <div className="rounded-3xl p-6 border border-[var(--neu-border)] space-y-4"
+              style={{ background: 'var(--neu-surface)', boxShadow: 'var(--neu-shadow-flat)' }}>
+              <div>
+                <h3 className="font-semibold text-base" style={{ color: 'var(--md-sys-color-on-surface)' }}>
+                  Ajukan Izin / Sakit
+                </h3>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                  Beri tahu pelatih terlebih dahulu jika ananda berhalangan hadir latihan.
+                </p>
+              </div>
+              {leaveMsg && (
+                <p className="text-xs font-semibold px-3 py-2 rounded-xl bg-[var(--neu-surface-low)]">
+                  {leaveMsg}
+                </p>
+              )}
+              <form onSubmit={handleSubmitLeave} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Tanggal Latihan</label>
+                  <input type="date" required value={leaveDate} onChange={(e) => setLeaveDate(e.target.value)} className="w-full px-3 py-2 rounded-2xl text-xs" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Keterangan</label>
+                  <select value={leaveType} onChange={(e) => setLeaveType(e.target.value as 'izin' | 'sakit')} className="w-full px-3 py-2 rounded-2xl text-xs">
+                    <option value="izin">Izin</option>
+                    <option value="sakit">Sakit</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Alasan</label>
+                  <input type="text" required placeholder="mis. Acara keluarga / demam" value={leaveNotes} onChange={(e) => setLeaveNotes(e.target.value)} className="w-full px-3 py-2 rounded-2xl text-xs" />
+                </div>
+                <button type="submit" disabled={submittingLeave} className="apple-btn py-2.5 px-4 text-xs font-bold cursor-pointer disabled:opacity-50">
+                  {submittingLeave ? 'Mengirim...' : 'Kirim Pengajuan'}
+                </button>
+              </form>
             </div>
           </>
         )}

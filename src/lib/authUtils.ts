@@ -25,6 +25,7 @@ export function normalizePhoneToAuthEmail(input: string): string {
 
   // Strip all non-digit characters
   let digits = trimmed.replace(/\D/g, '');
+  if (!digits) return '';
 
   if (digits.startsWith('62')) {
     digits = '0' + digits.slice(2);

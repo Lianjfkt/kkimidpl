@@ -427,14 +427,12 @@ export default function PelatihExams() {
                           }>
                           {part.result === 'lulus' ? 'Lulus' : part.result === 'tidak_lulus' ? 'Tidak Lulus' : 'Tertunda'}
                         </span>
-                        {part.result === 'pending' && (
-                          <button
-                            onClick={() => { setResultModal({ type: 'exam', id: part.id }); setExamResult('lulus'); setExamNotes(''); }}
-                            className="apple-btn-secondary py-1 px-3 text-xs font-semibold rounded-xl cursor-pointer"
-                          >
-                            Input Hasil
-                          </button>
-                        )}
+                        <button
+                          onClick={() => { setResultModal({ type: 'exam', id: part.id }); setExamResult(part.result === 'tidak_lulus' ? 'tidak_lulus' : 'lulus'); setExamNotes(part.score_notes || ''); }}
+                          className="apple-btn-secondary py-1 px-3 text-xs font-semibold rounded-xl cursor-pointer"
+                        >
+                          {part.result === 'pending' ? 'Input Hasil' : 'Edit Hasil'}
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -482,16 +480,15 @@ export default function PelatihExams() {
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-lg">{medalEmoji[tp.medal] || '—'}</span>
-                        {tp.result ? (
+                        {tp.result && (
                           <span className="text-xs" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>{tp.result}</span>
-                        ) : (
-                          <button
-                            onClick={() => { setResultModal({ type: 'tourn', id: tp.id }); setTournResult(''); setTournMedal('none'); }}
-                            className="apple-btn-secondary py-1.5 px-3 text-xs font-semibold cursor-pointer"
-                          >
-                            Input Hasil
-                          </button>
                         )}
+                        <button
+                          onClick={() => { setResultModal({ type: 'tourn', id: tp.id }); setTournResult(tp.result || ''); setTournMedal((tp.medal as any) || 'none'); }}
+                          className="apple-btn-secondary py-1.5 px-3 text-xs font-semibold cursor-pointer"
+                        >
+                          {tp.result && tp.result !== 'Berpartisipasi' ? 'Edit Hasil' : 'Input Hasil'}
+                        </button>
                       </div>
                     </div>
                   ))}

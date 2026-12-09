@@ -82,8 +82,8 @@ export default function OwnerDashboard() {
 
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (showLoader = true) => {
+    if (showLoader) setLoading(true);
     const [studRes, regRes, feeRes, attRes, examRes, tournRes, classRes, physRes] = await Promise.all([
       supabase.from('students').select('*'),
       supabase.from('registrations').select('*'),
@@ -116,7 +116,7 @@ export default function OwnerDashboard() {
     const channel = supabase
       .channel('owner_realtime')
       .on('postgres_changes', { event: '*', schema: 'public' }, () => {
-        loadData();
+        loadData(false);
       })
       .subscribe();
 
@@ -133,9 +133,13 @@ export default function OwnerDashboard() {
 
   const confirmRejectRegistration = async () => {
     if (!rejectingReg) return;
-    await supabase.from('registrations').eq('id', rejectingReg.id).update({ status: 'ditolak' });
+    const { error } = await supabase.from('registrations').eq('id', rejectingReg.id).update({ status: 'ditolak' });
+    if (error) {
+      alert('Gagal menolak pendaftaran: ' + error.message);
+      return;
+    }
     setRejectingReg(null);
-    loadData();
+    loadData(false);
   };
 
   // ─── Derived stats ─────────────────────────────────────────────────────────
@@ -412,7 +416,7 @@ export default function OwnerDashboard() {
                   </p>
                 </div>
                 <Link
-                  href="/pelatih/physical-tests"
+                  href="/owner/physical-tests"
                   className="apple-btn px-4 py-2 text-xs font-bold rounded-2xl flex items-center justify-center gap-1.5 shrink-0"
                 >
                   <svg className="w-3.5 h-3.5 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
@@ -426,7 +430,7 @@ export default function OwnerDashboard() {
                 <div className="p-6 text-center rounded-2xl border border-dashed border-[var(--neu-border)]" style={{ background: 'var(--neu-surface-low)' }}>
                   <p className="text-sm font-semibold" style={{ color: 'var(--md-sys-color-on-surface)' }}>Belum ada data tes fisik yang direkam.</p>
                   <p className="text-xs mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Pelatih atau Pengurus dapat memulai input tes fisik melalui Asisten Mat.</p>
-                  <Link href="/pelatih/physical-tests" className="inline-flex items-center gap-1.5 mt-3 apple-btn-secondary px-3 py-1.5 text-xs font-bold rounded-xl">
+                  <Link href="/owner/physical-tests" className="inline-flex items-center gap-1.5 mt-3 apple-btn-secondary px-3 py-1.5 text-xs font-bold rounded-xl">
                     + Mulai Tes Fisik Pertama
                   </Link>
                 </div>
@@ -645,7 +649,7 @@ export default function OwnerDashboard() {
                 {[
                   { href: '/owner/students', label: 'Kelola Siswa' },
                   { href: '/owner/physical-tests', label: '⚡ Tes Fisik & Leaderboard' },
-                  { href: '/owner/attendance', label: 'Input Absensi' },
+                  { href: '/owner/attendance', label: 'Monitor Absensi' },
                   { href: '/owner/finance', label: 'Tagih Iuran Bulanan' },
                   { href: '/owner/exams', label: 'Ujian Kenaikan Sabuk' },
                   { href: '/owner/tournaments', label: 'Turnamen' },

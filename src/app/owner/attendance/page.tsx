@@ -858,7 +858,7 @@ export default function OwnerAttendanceMonitor() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.sort((a, b) => b.pct - a.pct).map((s, idx) => (
+                    {[...filtered].sort((a, b) => b.pct - a.pct).map((s, idx) => (
                       <tr
                         key={s.student.id}
                         style={{ borderBottom: idx < filtered.length - 1 ? '1px solid var(--neu-border)' : 'none' }}

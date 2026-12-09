@@ -199,6 +199,49 @@ export default function OwnerExams() {
     loadData();
   }, []);
 
+  const [scoringPart, setScoringPart] = useState<ExamParticipant | null>(null);
+  const [scoreKihon, setScoreKihon] = useState('80');
+  const [scoreKata, setScoreKata] = useState('80');
+  const [scoreKumite, setScoreKumite] = useState('80');
+  const [scoreNotes, setScoreNotes] = useState('');
+  const [savingScore, setSavingScore] = useState(false);
+  const [certData, setCertData] = useState<{ studentName: string; fromBelt: string; toBelt: string; examDate: string; location: string; grade?: string; score?: number } | null>(null);
+
+  const openScoreModal = (part: ExamParticipant) => {
+    setScoringPart(part);
+    setScoreKihon(String(part.score_kihon ?? 80));
+    setScoreKata(String(part.score_kata ?? 80));
+    setScoreKumite(String(part.score_kumite ?? 80));
+    setScoreNotes(part.score_notes || part.notes || '');
+  };
+
+  const handleSaveScore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scoringPart) return;
+    setSavingScore(true);
+    const k1 = Number(scoreKihon) || 0;
+    const k2 = Number(scoreKata) || 0;
+    const k3 = Number(scoreKumite) || 0;
+    const avg = Math.round(((k1 + k2 + k3) / 3) * 10) / 10;
+    const grade = avg >= 90 ? 'A+' : avg >= 80 ? 'A' : avg >= 70 ? 'B' : avg >= 60 ? 'C' : 'D';
+
+    const { error } = await supabase.from('exam_participants').eq('id', scoringPart.id).update({
+      score_kihon: k1,
+      score_kata: k2,
+      score_kumite: k3,
+      score: avg,
+      grade,
+      score_notes: scoreNotes.trim(),
+    });
+    setSavingScore(false);
+    if (error) {
+      alert('Gagal menyimpan nilai penguji: ' + error.message);
+      return;
+    }
+    setScoringPart(null);
+    loadData(selectedExamId);
+  };
+
   const handleOpenCreateExam = () => {
     setEditingExamId(null);
     setExamDate('');
@@ -347,7 +390,6 @@ export default function OwnerExams() {
       const parentNotifications = students
         .filter(s => s.parent_id)
         .map(s => ({
-          id: `notif-${Date.now()}-${s.id}`,
           user_id: s.parent_id,
           title: 'Ujian Kenaikan Sabuk Baru',
           message: `Jadwal ujian kenaikan sabuk (grading) baru telah dibuka pada tanggal ${examDate} di ${examLocation}.`,
@@ -496,7 +538,6 @@ export default function OwnerExams() {
         if (student.parent_id) {
           try {
             await supabase.from('notifications').insert({
-              id: `notif-${Date.now()}-${student.id}`,
               user_id: student.parent_id,
               title: 'Hasil Ujian Kenaikan Sabuk',
               message: `Selamat! ${student.full_name} dinyatakan LULUS ujian dan naik ke tingkat ${participant.target_belt}.`,
@@ -554,7 +595,6 @@ export default function OwnerExams() {
         if (st && st.parent_id) {
           try {
             await supabase.from('notifications').insert({
-              id: `notif-${Date.now()}-${st.id}`,
               user_id: st.parent_id,
               title: 'Hasil Ujian Kenaikan Sabuk',
               message: `Selamat! ${st.full_name} dinyatakan LULUS ujian dan naik ke tingkat ${p.target_belt}.`,
@@ -707,7 +747,7 @@ export default function OwnerExams() {
               Mulai dengan menjadwalkan tanggal dan lokasi ujian kenaikan tingkat baru.
             </p>
             <button
-              onClick={() => setIsExamModalOpen(true)}
+              onClick={handleOpenCreateExam}
               className="apple-btn px-5 py-2.5 text-sm font-semibold cursor-pointer"
             >
               + Jadwalkan Ujian Sekarang
@@ -1037,6 +1077,30 @@ export default function OwnerExams() {
                         <td className="px-5 py-4 text-right">
                           <div className="flex justify-end items-center gap-1.5">
                             <button
+                              onClick={() => openScoreModal(part)}
+                              title="Input nilai Kihon/Kata/Kumite & catatan penguji"
+                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--neu-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-white transition-all cursor-pointer"
+                            >
+                              📝 Nilai{part.score ? ` (${part.score})` : ''}
+                            </button>
+                            {partRes === 'lulus' && (
+                              <button
+                                onClick={() => setCertData({
+                                  studentName,
+                                  fromBelt: part.current_belt || 'Putih',
+                                  toBelt: part.target_belt,
+                                  examDate: exams.find(ex => ex.id === selectedExamId)?.exam_date || '-',
+                                  location: exams.find(ex => ex.id === selectedExamId)?.location || 'Dojo KKI DPL',
+                                  grade: part.grade,
+                                  score: part.score,
+                                })}
+                                title="Cetak E-Sertifikat Kelulusan Sabuk"
+                                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition-all cursor-pointer"
+                              >
+                                🏅 Sertifikat
+                              </button>
+                            )}
+                            <button
                               onClick={() => handleUpdateResult(part.id, 'lulus')}
                               className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all ${
                                 partRes === 'lulus'
@@ -1319,6 +1383,121 @@ export default function OwnerExams() {
               </div>
             </div>
           </form>
+        </M3Dialog>
+
+        {/* Modal Input Nilai Penguji */}
+        <M3Dialog
+          open={Boolean(scoringPart)}
+          onClose={() => setScoringPart(null)}
+          title="Input Nilai Penguji Ujian Sabuk"
+        >
+          <form onSubmit={handleSaveScore} className="space-y-4">
+            <div className="grid grid-cols-3 gap-3">
+              <div className={fieldWrap}>
+                <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Kihon (0-100)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  required
+                  className={inputClass}
+                  style={{ background: 'var(--neu-surface-low)', boxShadow: 'var(--neu-shadow-pressed-sm)', border: '1px solid var(--neu-border)', color: 'var(--md-sys-color-on-surface)' }}
+                  value={scoreKihon}
+                  onChange={(e) => setScoreKihon(e.target.value)}
+                />
+              </div>
+              <div className={fieldWrap}>
+                <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Kata (0-100)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  required
+                  className={inputClass}
+                  style={{ background: 'var(--neu-surface-low)', boxShadow: 'var(--neu-shadow-pressed-sm)', border: '1px solid var(--neu-border)', color: 'var(--md-sys-color-on-surface)' }}
+                  value={scoreKata}
+                  onChange={(e) => setScoreKata(e.target.value)}
+                />
+              </div>
+              <div className={fieldWrap}>
+                <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Kumite (0-100)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  required
+                  className={inputClass}
+                  style={{ background: 'var(--neu-surface-low)', boxShadow: 'var(--neu-shadow-pressed-sm)', border: '1px solid var(--neu-border)', color: 'var(--md-sys-color-on-surface)' }}
+                  value={scoreKumite}
+                  onChange={(e) => setScoreKumite(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className={fieldWrap}>
+              <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Catatan Penguji</label>
+              <textarea
+                rows={3}
+                placeholder="Catatan teknik, sikap, atau evaluasi..."
+                className={inputClass}
+                style={{ background: 'var(--neu-surface-low)', boxShadow: 'var(--neu-shadow-pressed-sm)', border: '1px solid var(--neu-border)', color: 'var(--md-sys-color-on-surface)' }}
+                value={scoreNotes}
+                onChange={(e) => setScoreNotes(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setScoringPart(null)} className="apple-btn-secondary px-4 py-2 text-xs">
+                Batal
+              </button>
+              <button type="submit" disabled={savingScore} className="apple-btn px-5 py-2 text-xs font-bold">
+                {savingScore ? 'Menyimpan...' : 'Simpan Nilai'}
+              </button>
+            </div>
+          </form>
+        </M3Dialog>
+
+        {/* Modal Printable E-Sertifikat */}
+        <M3Dialog
+          open={Boolean(certData)}
+          onClose={() => setCertData(null)}
+          title="E-Sertifikat Kenaikan Tingkat"
+        >
+          {certData && (
+            <div className="space-y-4">
+              <div
+                className="p-6 rounded-2xl border-2 border-amber-500/50 text-center space-y-3"
+                style={{ background: 'var(--neu-surface-low)' }}
+              >
+                <p className="text-[11px] font-mono uppercase tracking-[0.25em] text-amber-400 font-bold">
+                  Kushin Ryu M Karate-do Indonesia · Dojo KKI DPL
+                </p>
+                <h4 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--md-sys-color-on-surface)' }}>
+                  SERTIFIKAT KELULUSAN
+                </h4>
+                <p className="text-xs" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                  Diberikan kepada:
+                </p>
+                <p className="text-xl font-black text-[var(--md-sys-color-primary)]">
+                  {certData.studentName}
+                </p>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface)' }}>
+                  Telah dinyatakan <strong>LULUS</strong> Ujian Kenaikan Tingkat (Gashuku & Grading) dari Sabuk{' '}
+                  <strong>{certData.fromBelt}</strong> ke Sabuk <strong>{certData.toBelt}</strong>
+                  {certData.score ? ` dengan nilai rata-rata ${certData.score} (${certData.grade || '-'})` : ''}.
+                </p>
+                <p className="text-[11px] pt-2" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                  {certData.location} · {certData.examDate}
+                </p>
+              </div>
+              <div className="flex justify-end gap-2 no-print">
+                <button type="button" onClick={() => setCertData(null)} className="apple-btn-secondary px-4 py-2 text-xs">
+                  Tutup
+                </button>
+                <button type="button" onClick={() => window.print()} className="apple-btn px-5 py-2 text-xs font-bold">
+                  🖨️ Cetak Sertifikat
+                </button>
+              </div>
+            </div>
+          )}
         </M3Dialog>
       </div>
     </Navigation>

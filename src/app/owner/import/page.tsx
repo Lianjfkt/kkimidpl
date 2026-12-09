@@ -218,7 +218,7 @@ export default function ImportPage() {
         const full_name = get('full_name').trim();
         if (!full_name) { skipped++; continue; }
 
-        if (studentMap.has(full_name.toLowerCase())) {
+        if (studentMap.has(normalizeName(full_name))) {
           skipped++;
           errors.push(`Baris ${i + 2}: "${full_name}" sudah ada — dilewati.`);
           continue;

@@ -29,7 +29,7 @@ const filterMethods = new Set([
 
 class PendingQuery {
   private relation: string;
-  private action: 'select' | 'insert' | 'update' | 'delete' = 'select';
+  private action: 'select' | 'insert' | 'update' | 'upsert' | 'delete' = 'select';
   private actionArgs: any[] = [];
   private chain: { method: string; args: any[] }[] = [];
   private hasSelectAfterMutation = false;
@@ -42,7 +42,7 @@ class PendingQuery {
   }
 
   select(...args: any[]) {
-    if (this.action === 'insert' || this.action === 'update' || this.action === 'delete') {
+    if (this.action === 'insert' || this.action === 'update' || this.action === 'upsert' || this.action === 'delete') {
       this.hasSelectAfterMutation = true;
       this.selectArgs = args;
       return this;
@@ -60,6 +60,12 @@ class PendingQuery {
 
   update(...args: any[]) {
     this.action = 'update';
+    this.actionArgs = args;
+    return this;
+  }
+
+  upsert(...args: any[]) {
+    this.action = 'upsert';
     this.actionArgs = args;
     return this;
   }
@@ -90,12 +96,18 @@ class PendingQuery {
     
     if (this.action === 'select') {
       const selectPattern = this.actionArgs.length > 0 && this.actionArgs[0] ? this.actionArgs[0] : '*';
-      query = rawClient.from(this.relation).select(selectPattern);
+      const selectOptions = this.actionArgs.length > 1 ? this.actionArgs[1] : undefined;
+      query = selectOptions !== undefined
+        ? rawClient.from(this.relation).select(selectPattern, selectOptions)
+        : rawClient.from(this.relation).select(selectPattern);
     } else {
       query = (rawClient.from(this.relation) as any)[this.action](...this.actionArgs);
       if (this.hasSelectAfterMutation) {
         const selectPattern = this.selectArgs.length > 0 && this.selectArgs[0] ? this.selectArgs[0] : '*';
-        query = query.select(selectPattern);
+        const selectOptions = this.selectArgs.length > 1 ? this.selectArgs[1] : undefined;
+        query = selectOptions !== undefined
+          ? query.select(selectPattern, selectOptions)
+          : query.select(selectPattern);
       }
     }
 

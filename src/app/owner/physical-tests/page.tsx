@@ -153,7 +153,7 @@ export default function OwnerPhysicalTestsPage() {
 
     return students.map(student => {
       const latestTest = latestTestMap.get(student.id);
-      const attRate = attendanceRates[student.id] ?? 85;
+      const attRate = attendanceRates[student.id] ?? 0;
 
       let assessment: PhysicalAssessmentResult | null = null;
       if (latestTest) {

@@ -1,36 +1,74 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-export function proxy(request: NextRequest) {
+const VALID_ROLES = new Set(['owner', 'pelatih', 'ortu']);
+const SESSION_COOKIE = 'sb_access_token';
+
+async function verifySessionAndRole(token: string): Promise<'owner' | 'pelatih' | 'ortu' | null> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey || !token) return null;
+
+  try {
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${token}`,
+      },
+      cache: 'no-store',
+    });
+    if (!userRes.ok) return null;
+    const userData = await userRes.json();
+    const userId = userData?.id;
+    if (!userId) return null;
+
+    const profileKey = process.env.SUPABASE_SERVICE_ROLE_KEY || supabaseAnonKey;
+    const profileRes = await fetch(
+      `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=role`,
+      {
+        headers: {
+          apikey: profileKey,
+          Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY ? profileKey : token}`,
+        },
+        cache: 'no-store',
+      }
+    );
+    if (!profileRes.ok) return null;
+    const profiles = await profileRes.json();
+    const role = profiles?.[0]?.role;
+    return VALID_ROLES.has(role) ? role : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   const path = url.pathname;
-  
-  // Read user_role cookie
-  const roleCookie = request.cookies.get('user_role');
-  const role = roleCookie ? roleCookie.value : null;
 
-  // Paths requiring specific roles
   const isOwnerPath = path.startsWith('/owner');
   const isPelatihPath = path.startsWith('/pelatih');
   const isOrtuPath = path.startsWith('/ortu');
   const isSettingsPath = path.startsWith('/settings');
   const isLoginPath = path === '/login';
+  const isProtectedPath = isOwnerPath || isPelatihPath || isOrtuPath || isSettingsPath;
 
-  // If user is not logged in and attempts to access protected dashboard or settings
-  if (!role && (isOwnerPath || isPelatihPath || isOrtuPath || isSettingsPath)) {
+  const token = request.cookies.get(SESSION_COOKIE)?.value || null;
+  const role = token ? await verifySessionAndRole(token) : null;
+
+  if (!role && isProtectedPath) {
     url.pathname = '/login';
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    if (token) res.cookies.delete(SESSION_COOKIE);
+    return res;
   }
 
-  // If user is logged in
   if (role) {
-    // If they attempt to access login page, send them to their dashboard
     if (isLoginPath) {
       url.pathname = `/${role}`;
       return NextResponse.redirect(url);
     }
 
-    // Verify role permissions
     if (isOwnerPath && role !== 'owner') {
       url.pathname = `/${role}`;
       return NextResponse.redirect(url);
@@ -48,7 +86,6 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-// Configure proxy matcher to intercept dashboard, settings, and login routes
 export const config = {
-  matcher: ['/', '/login', '/owner/:path*', '/pelatih/:path*', '/ortu/:path*', '/settings', '/settings/:path*'],
+  matcher: ['/login', '/owner/:path*', '/pelatih/:path*', '/ortu/:path*', '/settings', '/settings/:path*'],
 };

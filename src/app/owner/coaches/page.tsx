@@ -40,6 +40,7 @@ const fieldWrap = 'flex flex-col';
 
 export default function OwnerCoaches() {
   const [coaches, setCoaches] = useState<Coach[]>([]);
+  const [coachSessionsThisMonth, setCoachSessionsThisMonth] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
 
   // Form states
@@ -53,8 +54,22 @@ export default function OwnerCoaches() {
 
   const loadCoaches = async () => {
     setLoading(true);
-    const { data } = await supabase.from('coaches').select('*');
-    if (data) setCoaches(data);
+    const now = new Date();
+    const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const [coachesRes, attRes] = await Promise.all([
+      supabase.from('coaches').select('*'),
+      supabase.from('attendance_coaches').select('coach_id, session_date, status'),
+    ]);
+    if (coachesRes.data) setCoaches(coachesRes.data);
+    if (attRes.data) {
+      const counts: Record<string, number> = {};
+      attRes.data.forEach((a: any) => {
+        if (a.status === 'hadir' && String(a.session_date || '').startsWith(monthPrefix)) {
+          counts[a.coach_id] = (counts[a.coach_id] || 0) + 1;
+        }
+      });
+      setCoachSessionsThisMonth(counts);
+    }
     setLoading(false);
   };
 
@@ -124,7 +139,11 @@ export default function OwnerCoaches() {
 
   const handleDelete = async (id: string) => {
     if (confirm('Apakah Anda yakin ingin menghapus data pelatih ini?')) {
-      await supabase.from('coaches').eq('id', id).delete();
+      const { error } = await supabase.from('coaches').eq('id', id).delete();
+      if (error) {
+        alert('Gagal menghapus pelatih (kemungkinan masih ditugaskan di jadwal kelas): ' + error.message);
+        return;
+      }
       loadCoaches();
     }
   };
@@ -238,6 +257,24 @@ export default function OwnerCoaches() {
                       </span>
                     </div>
                   </div>
+
+                  {/* Rekap Honorarium Bulan Ini */}
+                  <div
+                    className="mt-3 p-3 rounded-2xl flex items-center justify-between"
+                    style={{ background: 'var(--neu-surface-low)', boxShadow: 'var(--neu-shadow-pressed-sm)' }}
+                  >
+                    <div>
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                        Honor Bulan Ini ({coachSessionsThisMonth[coach.id] || 0} Sesi)
+                      </span>
+                      <span className="font-bold text-sm text-emerald-400">
+                        Rp {((coachSessionsThisMonth[coach.id] || 0) * Number(coach.honor_rate || 0)).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400">
+                      Rekap Otomatis
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--neu-border)]">
@@ -299,6 +336,7 @@ export default function OwnerCoaches() {
                   value={beltLevel}
                   onChange={(e) => setBeltLevel(e.target.value)}
                 >
+                  <option value="Coklat Tua">Coklat Tua (Asisten)</option>
                   <option value="Dan I">Dan I</option>
                   <option value="Dan II">Dan II</option>
                   <option value="Dan III">Dan III</option>

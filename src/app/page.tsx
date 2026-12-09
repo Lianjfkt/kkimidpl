@@ -17,12 +17,18 @@ import {
   Sparkles,
   Zap
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { DEFAULT_DOJO_SETTINGS, DojoSettings, fetchDojoSettings } from '@/lib/dojoSettings';
 
 export default function Home() {
   const { profile, loading } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'kids' | 'adults' | 'athletes'>('all');
+  const [dojoSettings, setDojoSettings] = useState<DojoSettings>(DEFAULT_DOJO_SETTINGS);
+
+  useEffect(() => {
+    fetchDojoSettings().then(setDojoSettings);
+  }, []);
 
   const bentoItems = [
     {
@@ -152,6 +158,8 @@ export default function Home() {
           {/* Mobile Menu Button */}
           <button 
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+            aria-expanded={mobileMenuOpen}
             className="md:hidden w-10 h-10 rounded-2xl flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-all active:scale-90"
             style={{
               backgroundColor: 'var(--neu-surface)',
@@ -444,23 +452,23 @@ export default function Home() {
 
             {/* Neumorphic Segmented Tab Filter */}
             <div 
-              className="inline-flex p-1.5 rounded-full border border-[var(--neu-border)] mt-8"
+              className="inline-flex max-w-full overflow-x-auto p-1.5 rounded-full border border-[var(--neu-border)] mt-8"
               style={{
                 backgroundColor: 'var(--neu-surface-low)',
                 boxShadow: 'var(--neu-shadow-pressed)'
               }}
             >
-              {[
+              {([
                 { id: 'all', label: 'Semua Program' },
                 { id: 'kids', label: 'Anak-Anak' },
                 { id: 'adults', label: 'Remaja/Dewasa' },
                 { id: 'athletes', label: 'Prestasi' },
-              ].map(tab => {
+              ] as const).map(tab => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setActiveTab(tab.id as any)}
+                    onClick={() => setActiveTab(tab.id)}
                     className={`px-4 md:px-5 py-2 rounded-full text-xs font-bold transition-all duration-200 cursor-pointer ${
                       isActive 
                         ? 'text-white' 
@@ -678,7 +686,7 @@ export default function Home() {
 
                 <div className="pt-2">
                   <a 
-                    href="https://maps.google.com" 
+                    href={dojoSettings.maps_url || 'https://maps.google.com'} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="apple-btn w-full py-3.5 text-center text-xs flex items-center justify-center gap-2"
@@ -715,7 +723,12 @@ export default function Home() {
                 Daftar & Masuk Sistem <ArrowRight className="w-4 h-4" />
               </Link>
             )}
-            <a href="#jadwal" className="apple-btn-secondary font-semibold px-8 py-3.5 text-sm">
+            <a
+              href={`https://wa.me/${(dojoSettings.whatsapp_contact || '6281234567890').replace(/\D/g, '')}?text=${encodeURIComponent(`Halo Pengurus ${dojoSettings.dojo_name}, saya ingin bertanya mengenai pendaftaran kelas karate.`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="apple-btn-secondary font-semibold px-8 py-3.5 text-sm"
+            >
               Hubungi Pengurus
             </a>
           </div>

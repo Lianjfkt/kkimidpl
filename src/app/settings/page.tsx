@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/context/AuthContext';
 import { Profile } from '@/lib/mockData';
 import { normalizePhoneToAuthEmail, getAuthHeaders } from '@/lib/authUtils';
+import { DojoSettings, DEFAULT_DOJO_SETTINGS, fetchDojoSettings } from '@/lib/dojoSettings';
 
 const roleLabel: Record<string, string> = {
   owner: 'Pemilik / Pengelola Dojo',
@@ -69,6 +70,12 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState('');
   const [passwordMsg, setPasswordMsg] = useState<{ text: string; error: boolean } | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Centralized Dojo Settings state (owner only)
+  const [dojoSettings, setDojoSettings] = useState<DojoSettings>(DEFAULT_DOJO_SETTINGS);
+  const [savingDojo, setSavingDojo] = useState(false);
+  const [dojoMsg, setDojoMsg] = useState<{ text: string; error: boolean } | null>(null);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme') as 'dark' | 'light' || 'dark';
@@ -112,19 +119,45 @@ export default function SettingsPage() {
       setPhone(profile.phone);
       if (profile.role === 'owner') {
         loadAllProfiles();
+        fetchDojoSettings().then(setDojoSettings);
       }
     }
   }, [profile]);
+
+  const handleSaveDojoSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingDojo(true);
+    setDojoMsg(null);
+    const { error } = await supabase
+      .from('dojo_settings')
+      .upsert({
+        ...dojoSettings,
+        id: 'default',
+        updated_at: new Date().toISOString(),
+      });
+    setSavingDojo(false);
+    if (error) {
+      setDojoMsg({ text: `Gagal menyimpan: ${error.message}`, error: true });
+    } else {
+      setDojoMsg({ text: 'Pengaturan Dojo berhasil disimpan!', error: false });
+      setTimeout(() => setDojoMsg(null), 3500);
+    }
+  };
 
   const handleSaveOwnProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) return;
     setSaving(true);
-    await supabase.from('profiles').eq('id', profile.id).update({
+    setActionError(null);
+    const { error } = await supabase.from('profiles').eq('id', profile.id).update({
       full_name: fullName.trim(),
       phone: phone.trim(),
     });
     setSaving(false);
+    if (error) {
+      setActionError(`Gagal memperbarui profil: ${error.message}`);
+      return;
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };
@@ -169,20 +202,25 @@ export default function SettingsPage() {
   const handleUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setActionError(null);
 
     try {
       if (editingUser) {
-        // 1. Edit User Profile
-        await supabase.from('profiles').eq('id', editingUser.id).update({
+        const { error: profErr } = await supabase.from('profiles').eq('id', editingUser.id).update({
           full_name: formName.trim(),
           phone: formPhone.trim(),
           role: formRole,
         });
+        if (profErr) {
+          throw new Error(profErr.message);
+        }
 
-        // 2. Jika password baru diisi oleh Owner, update via API server
         if (formPassword.trim() !== '') {
+          if (formPassword.trim().length < 6) {
+            throw new Error('Kata sandi baru minimal 6 karakter.');
+          }
           const authHeaders = await getAuthHeaders();
-          await fetch('/api/admin/users', {
+          const res = await fetch('/api/admin/users', {
             method: 'POST',
             headers: authHeaders,
             body: JSON.stringify({
@@ -191,43 +229,50 @@ export default function SettingsPage() {
               password: formPassword.trim(),
             }),
           });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error || 'Gagal memperbarui kata sandi');
         }
       } else {
-        // Create User Profile via API server tanpa logout
+        if (formPassword.trim().length < 6) {
+          throw new Error('Kata sandi pengguna baru wajib minimal 6 karakter.');
+        }
         const generatedEmail = normalizePhoneToAuthEmail(formPhone.trim()) || `${String(Date.now()).slice(-8)}@kkidpl.com`;
 
         const authHeaders = await getAuthHeaders();
-        await fetch('/api/admin/users', {
+        const res = await fetch('/api/admin/users', {
           method: 'POST',
           headers: authHeaders,
           body: JSON.stringify({
             action: 'create',
             email: generatedEmail,
-            password: formPassword.trim() || '123456',
+            password: formPassword.trim(),
             fullName: formName.trim(),
             phone: formPhone.trim(),
             role: formRole,
           }),
         });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error || 'Gagal membuat akun pengguna');
       }
-    } catch (err) {
-      console.error('Error in handleUserSubmit:', err);
-    } finally {
-      setSaving(false);
       setIsModalOpen(false);
       loadAllProfiles();
+    } catch (err: any) {
+      setActionError(err?.message || 'Terjadi kesalahan saat menyimpan akun');
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDeleteUser = async (userId: string) => {
     if (userId === profile?.id) {
-      alert('Anda tidak dapat menghapus akun Anda sendiri.');
+      setActionError('Anda tidak dapat menghapus akun Anda sendiri.');
       return;
     }
     if (confirm('Apakah Anda yakin ingin menghapus akun pengguna ini?')) {
+      setActionError(null);
       try {
         const authHeaders = await getAuthHeaders();
-        await fetch('/api/admin/users', {
+        const res = await fetch('/api/admin/users', {
           method: 'POST',
           headers: authHeaders,
           body: JSON.stringify({
@@ -235,8 +280,12 @@ export default function SettingsPage() {
             userId,
           }),
         });
-      } catch (err) {
-        console.error('Failed to delete user:', err);
+        const data = await res.json();
+        if (!res.ok) {
+          setActionError(data?.error || 'Gagal menghapus pengguna');
+        }
+      } catch (err: any) {
+        setActionError(err?.message || 'Gagal menghapus pengguna');
       }
       loadAllProfiles();
     }
@@ -516,6 +565,160 @@ export default function SettingsPage() {
               )}
             </div>
           )}
+
+          {/* Centralized Dojo Settings (Owner Only) */}
+          {profile?.role === 'owner' && (
+            <div
+              className="rounded-3xl p-6"
+              style={{
+                background: 'var(--neu-surface)',
+                boxShadow: 'var(--neu-shadow-flat)',
+                border: '1px solid var(--neu-border)',
+              }}
+            >
+              <h2 className="text-lg font-bold mb-1" style={{ color: 'var(--md-sys-color-on-surface)' }}>
+                Pengaturan Operasional Dojo
+              </h2>
+              <p className="text-xs mb-4" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                Konfigurasi terpusat rekening bank, nominal iuran default, syarat absensi ujian, dan kontak resmi dojo.
+              </p>
+
+              {dojoMsg && (
+                <div
+                  className="mb-4 px-4 py-2.5 rounded-2xl text-xs font-semibold"
+                  style={{
+                    background: dojoMsg.error ? 'rgba(255,82,82,0.12)' : 'rgba(105,240,174,0.12)',
+                    color: dojoMsg.error ? 'var(--md-sys-color-error)' : 'var(--md-sys-color-tertiary)',
+                    border: `1px solid ${dojoMsg.error ? 'rgba(255,82,82,0.3)' : 'rgba(105,240,174,0.3)'}`,
+                  }}
+                >
+                  {dojoMsg.text}
+                </div>
+              )}
+
+              <form onSubmit={handleSaveDojoSettings} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className={fieldWrap}>
+                    <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Nama Dojo</label>
+                    <input
+                      type="text"
+                      value={dojoSettings.dojo_name}
+                      onChange={e => setDojoSettings(s => ({ ...s, dojo_name: e.target.value }))}
+                      className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none"
+                      style={neuInputStyle}
+                    />
+                  </div>
+                  <div className={fieldWrap}>
+                    <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Kontak WhatsApp Pengurus</label>
+                    <input
+                      type="text"
+                      value={dojoSettings.whatsapp_contact}
+                      onChange={e => setDojoSettings(s => ({ ...s, whatsapp_contact: e.target.value }))}
+                      placeholder="62812..."
+                      className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none"
+                      style={neuInputStyle}
+                    />
+                  </div>
+                  <div className={fieldWrap}>
+                    <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Nama Bank Pembayaran</label>
+                    <input
+                      type="text"
+                      value={dojoSettings.bank_name}
+                      onChange={e => setDojoSettings(s => ({ ...s, bank_name: e.target.value }))}
+                      className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none"
+                      style={neuInputStyle}
+                    />
+                  </div>
+                  <div className={fieldWrap}>
+                    <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Nomor Rekening</label>
+                    <input
+                      type="text"
+                      value={dojoSettings.bank_account_number}
+                      onChange={e => setDojoSettings(s => ({ ...s, bank_account_number: e.target.value }))}
+                      className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none font-mono"
+                      style={neuInputStyle}
+                    />
+                  </div>
+                  <div className={fieldWrap}>
+                    <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Atas Nama Rekening</label>
+                    <input
+                      type="text"
+                      value={dojoSettings.bank_account_holder}
+                      onChange={e => setDojoSettings(s => ({ ...s, bank_account_holder: e.target.value }))}
+                      className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none"
+                      style={neuInputStyle}
+                    />
+                  </div>
+                  <div className={fieldWrap}>
+                    <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Iuran Bulanan Default (Rp)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={dojoSettings.default_monthly_fee}
+                      onChange={e => setDojoSettings(s => ({ ...s, default_monthly_fee: Number(e.target.value) || 0 }))}
+                      className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none"
+                      style={neuInputStyle}
+                    />
+                  </div>
+                  <div className={fieldWrap}>
+                    <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Syarat Min. Absensi Ujian (%)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={dojoSettings.exam_min_attendance_pct}
+                      onChange={e => setDojoSettings(s => ({ ...s, exam_min_attendance_pct: Number(e.target.value) || 0 }))}
+                      className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none"
+                      style={neuInputStyle}
+                    />
+                  </div>
+                  <div className={fieldWrap}>
+                    <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Link Google Maps Dojo</label>
+                    <input
+                      type="url"
+                      value={dojoSettings.maps_url}
+                      onChange={e => setDojoSettings(s => ({ ...s, maps_url: e.target.value }))}
+                      className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none"
+                      style={neuInputStyle}
+                    />
+                  </div>
+                </div>
+                <div className={fieldWrap}>
+                  <label className={labelClass} style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>Alamat Lengkap Dojo</label>
+                  <input
+                    type="text"
+                    value={dojoSettings.address}
+                    onChange={e => setDojoSettings(s => ({ ...s, address: e.target.value }))}
+                    className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none"
+                    style={neuInputStyle}
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={savingDojo}
+                    className="px-6 py-2.5 rounded-2xl text-sm font-bold text-white transition-all cursor-pointer disabled:opacity-50"
+                    style={{ background: 'linear-gradient(135deg, #c2185b, #880e4f)' }}
+                  >
+                    {savingDojo ? 'Menyimpan...' : 'Simpan Pengaturan Dojo'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {actionError && (
+            <div
+              className="rounded-2xl px-4 py-3 text-xs font-semibold"
+              style={{
+                background: 'rgba(255,82,82,0.12)',
+                color: 'var(--md-sys-color-error)',
+                border: '1px solid rgba(255,82,82,0.3)',
+              }}
+            >
+              ⚠️ {actionError}
+            </div>
+          )}
         </div>
 
         {/* Modal User CRUD Form */}
@@ -647,8 +850,8 @@ function DangerZone() {
     const results = await Promise.all(
       TABLES_CONFIG.map(async (t) => {
         try {
-          const res = await supabase.from(t.key).select('*');
-          return { key: t.key, count: res.data?.length ?? 0 };
+          const res = await supabase.from(t.key).select('*', { count: 'exact', head: true });
+          return { key: t.key, count: res.count ?? 0 };
         } catch {
           return { key: t.key, count: 0 };
         }

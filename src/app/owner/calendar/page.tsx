@@ -80,10 +80,11 @@ export default function CalendarPage() {
       }
     });
 
-    // Check tournaments
+    // Check tournaments (supports multi-day start_date..end_date)
     tournaments.forEach(t => {
-      const tourneyDate = t.tournament_date || t.start_date;
-      if (tourneyDate === dateStr) {
+      const start = (t.start_date || t.tournament_date || '').split('T')[0];
+      const end = (t.end_date || start || '').split('T')[0];
+      if (start && dateStr >= start && dateStr <= (end || start)) {
         list.push({ type: 'tournament', label: `🏆 ${t.name}`, bg: 'rgba(239, 68, 68, 0.15)', text: '#f87171', border: 'rgba(239, 68, 68, 0.3)' });
       }
     });

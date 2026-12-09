@@ -53,7 +53,7 @@ function M3Dialog({
 const inputClass = 'w-full px-4 py-2.5 rounded-2xl text-sm outline-none transition-all';
 const labelClass = 'block text-xs font-semibold uppercase tracking-wider mb-1.5';
 const fieldWrap = 'flex flex-col';
-const days = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 const categoryChip = (cat: string) => {
   if (cat === 'kompetisi') return { background: 'var(--neu-surface-low)', boxShadow: 'var(--neu-shadow-pressed-sm)', color: 'var(--md-sys-color-primary)' };
@@ -173,7 +173,12 @@ export default function OwnerClasses() {
 
   const handleDelete = async (id: string) => {
     if (confirm('Apakah Anda yakin ingin menghapus jadwal kelas ini?')) {
-      await supabase.from('classes').eq('id', id).delete();
+      await supabase.from('class_students').eq('class_id', id).delete();
+      const { error } = await supabase.from('classes').eq('id', id).delete();
+      if (error) {
+        alert('Gagal menghapus kelas: ' + error.message);
+        return;
+      }
       loadData();
     }
   };

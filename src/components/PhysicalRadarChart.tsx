@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { PhysicalRadarDimension } from '@/lib/physicalScoring';
 
 export interface PhysicalRadarChartProps {
@@ -17,20 +17,22 @@ export default function PhysicalRadarChart({
   className = '',
 }: PhysicalRadarChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const rawUid = useId();
+  const uid = rawUid.replace(/[^a-zA-Z0-9_-]/g, '');
 
   if (!dimensions || dimensions.length === 0) {
     return (
       <div
-        className={`flex flex-col items-center justify-center p-6 text-center rounded-2xl bg-[var(--neu-surface,#1d1918)] border border-white/5 shadow-[-4px_-4px_10px_rgba(255,255,255,0.03),5px_5px_12px_rgba(0,0,0,0.6)] ${className}`}
+        className={`flex flex-col items-center justify-center p-6 text-center rounded-2xl bg-[var(--neu-surface)] border border-[var(--neu-border)] shadow-[var(--neu-shadow-flat)] ${className}`}
         style={size ? { width: size, minHeight: size } : { minHeight: 280 }}
       >
-        <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-white/5 text-gray-400">
+        <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-[var(--neu-surface-low)] text-[var(--md-sys-color-on-surface-variant)]">
           <svg className="w-6 h-6 stroke-current fill-none" viewBox="0 0 24 24" strokeWidth="1.5">
             <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5" />
           </svg>
         </div>
-        <p className="text-sm font-semibold text-gray-200">Data Radar Fisik Belum Tersedia</p>
-        <p className="text-xs text-gray-400 mt-1">Lakukan asesmen tes fisik untuk memetakan 6 dimensi pilar kebugaran.</p>
+        <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">Data Radar Fisik Belum Tersedia</p>
+        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1">Lakukan asesmen tes fisik untuk memetakan 6 dimensi pilar kebugaran.</p>
       </div>
     );
   }
@@ -140,7 +142,7 @@ export default function PhysicalRadarChart({
 
   return (
     <div
-      className={`relative flex flex-col items-center justify-center p-3 sm:p-5 rounded-2xl bg-[var(--neu-surface,#1d1918)] border border-white/5 shadow-[-4px_-4px_10px_rgba(255,255,255,0.03),6px_6px_14px_rgba(0,0,0,0.65)] ${className}`}
+      className={`relative flex flex-col items-center justify-center p-3 sm:p-5 rounded-2xl bg-[var(--neu-surface)] border border-[var(--neu-border)] shadow-[var(--neu-shadow-flat)] ${className}`}
       style={size ? { width: size, maxWidth: '100%' } : undefined}
     >
       <svg
@@ -149,8 +151,7 @@ export default function PhysicalRadarChart({
         style={{ maxHeight: size ? size * 0.95 : 440 }}
       >
         <defs>
-          {/* Crimson glow for student polygon */}
-          <filter id="radar-crimson-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <filter id={`radar-crimson-glow-${uid}`} x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="3.5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -158,8 +159,7 @@ export default function PhysicalRadarChart({
             </feMerge>
           </filter>
 
-          {/* Dot highlight filter */}
-          <filter id="radar-dot-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <filter id={`radar-dot-glow-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="2" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -167,8 +167,7 @@ export default function PhysicalRadarChart({
             </feMerge>
           </filter>
 
-          {/* Radial gradient background */}
-          <radialGradient id="radar-bg-gradient" cx="50%" cy="45%" r="50%">
+          <radialGradient id={`radar-bg-gradient-${uid}`} cx="50%" cy="45%" r="50%">
             <stop offset="0%" stopColor="#ef4444" stopOpacity="0.06" />
             <stop offset="70%" stopColor="#ef4444" stopOpacity="0.01" />
             <stop offset="100%" stopColor="transparent" stopOpacity="0" />
@@ -176,7 +175,7 @@ export default function PhysicalRadarChart({
         </defs>
 
         {/* Soft radial backdrop behind hexagon */}
-        <circle cx={cx} cy={cy} r={maxRadius} fill="url(#radar-bg-gradient)" />
+        <circle cx={cx} cy={cy} r={maxRadius} fill={`url(#radar-bg-gradient-${uid})`} />
 
         {/* Concentric Hexagon Rings (20%, 40%, 60%, 80%, 100%) */}
         {ringPolygons.map((ring, idx) => {
@@ -238,7 +237,7 @@ export default function PhysicalRadarChart({
           stroke="#ef4444"
           strokeWidth="2.5"
           strokeLinejoin="round"
-          filter="url(#radar-crimson-glow)"
+          filter={`url(#radar-crimson-glow-${uid})`}
           className="transition-all duration-300"
         />
 
@@ -251,6 +250,7 @@ export default function PhysicalRadarChart({
               className="cursor-pointer transition-all duration-200"
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
+              onClick={() => setHoveredIdx(hoveredIdx === idx ? null : idx)}
             >
               {/* Outer halo on hover */}
               {isHovered && (
@@ -271,7 +271,7 @@ export default function PhysicalRadarChart({
                 fill="#ef4444"
                 stroke="#ffffff"
                 strokeWidth={isHovered ? 2 : 1.5}
-                filter="url(#radar-dot-glow)"
+                filter={`url(#radar-dot-glow-${uid})`}
               />
               {/* Invisible large touch/hover hit area */}
               <circle cx={pt.x} cy={pt.y} r="18" fill="transparent" />
@@ -289,6 +289,7 @@ export default function PhysicalRadarChart({
               className="transition-all duration-200 cursor-pointer"
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
+              onClick={() => setHoveredIdx(hoveredIdx === idx ? null : idx)}
             >
               <text
                 x={pos.x}
@@ -302,7 +303,7 @@ export default function PhysicalRadarChart({
                   dy="-6"
                   fontSize="11"
                   fontWeight={isHovered ? '700' : '600'}
-                  fill={isHovered ? '#ff5252' : 'var(--md-sys-color-on-surface, #f0dfdd)'}
+                  fill={isHovered ? '#ff5252' : 'var(--md-sys-color-on-surface)'}
                 >
                   {dim.label}
                 </tspan>
@@ -312,11 +313,11 @@ export default function PhysicalRadarChart({
                   dy="15"
                   fontSize="10"
                   fontWeight="500"
-                  fill={isHovered ? '#ffffff' : '#94a3b8'}
+                  fill={isHovered ? 'var(--md-sys-color-on-surface)' : 'var(--md-sys-color-on-surface-variant)'}
                 >
                   {dim.score} pts
                   {dim.rawValue !== undefined && dim.rawValue !== null && (
-                    <tspan fill="rgba(255, 255, 255, 0.45)">
+                    <tspan fill="var(--md-sys-color-on-surface-variant)" opacity={0.75}>
                       {` · ${dim.rawValue} ${dim.unit || ''}`}
                     </tspan>
                   )}
@@ -333,7 +334,7 @@ export default function PhysicalRadarChart({
               {/* Siswa (Actual) */}
               <g transform="translate(-105, 0)">
                 <circle cx="-8" cy="-4" r="5" fill="#ef4444" stroke="#ffffff" strokeWidth="1" />
-                <text x="3" y="0" fontSize="11" fontWeight="500" fill="#f0dfdd">
+                <text x="3" y="0" fontSize="11" fontWeight="500" fill="var(--md-sys-color-on-surface)">
                   Siswa (Aktual)
                 </text>
               </g>

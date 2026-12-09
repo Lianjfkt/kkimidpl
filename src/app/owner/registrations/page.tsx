@@ -318,16 +318,15 @@ function RegistrationsContent() {
         });
 
         const resData = await res.json();
-        if (resData?.userId) {
+        if (res.ok && resData?.userId) {
           parentId = resData.userId;
-        } else if (resData?.error) {
-          console.warn('Admin user creation warning:', resData.error);
-          // Fallback: jangan set parentId agar parent_id tetap null (tidak melanggar FK)
+        } else {
+          alert(`Peringatan: Akun login orang tua gagal dibuat (${resData?.error || 'Error server'}). Siswa tetap akan ditambahkan tanpa akun login tertaut.`);
           parentId = isSupabaseConfigured ? null : `parent-${phoneDigits}`;
         }
       } catch (err) {
         console.error('Call to /api/admin/users failed:', err);
-        // Fallback: jangan set parentId agar parent_id tetap null (tidak melanggar FK)
+        alert('Peringatan: Gagal menghubungi server pembuatan akun orang tua. Siswa tetap akan ditambahkan tanpa akun login tertaut.');
         parentId = isSupabaseConfigured ? null : `parent-${phoneDigits}`;
       }
 
@@ -401,7 +400,6 @@ function RegistrationsContent() {
       const { data: profileExists } = await supabase.from('profiles').select('id').eq('id', parentId).maybeSingle();
       if (profileExists) {
         const notif: Partial<Notification> = {
-          id: `notif-approve-${approveTarget.id}`,
           user_id: parentId,
           title: 'Pendaftaran Disetujui',
           message: `Pendaftaran ${approveTarget.full_name} telah disetujui dan ditambahkan sebagai siswa baru. Sabuk saat ini: ${approveTarget.current_belt || 'Putih'}.`,
@@ -419,9 +417,14 @@ function RegistrationsContent() {
   };
 
   const handleReject = async (reg: Registration) => {
-    await supabase.from('registrations').eq('id', reg.id).update({
+    if (!confirm(`Tolak pendaftaran atas nama ${reg.full_name}?`)) return;
+    const { error } = await supabase.from('registrations').eq('id', reg.id).update({
       status: 'ditolak',
     });
+    if (error) {
+      alert('Gagal menolak pendaftaran: ' + error.message);
+      return;
+    }
     fetchRegistrations();
   };
 
@@ -892,7 +895,7 @@ function RegistrationsContent() {
                 >
                   {classes.map((cls: any) => (
                     <option key={cls.id} value={cls.id}>
-                      {cls.name} ({cls.category || 'anak'}) · Pelatih: {cls.coach_name || 'Senpai'}
+                      {cls.name} ({cls.category || 'anak'})
                     </option>
                   ))}
                 </select>

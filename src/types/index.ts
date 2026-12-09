@@ -95,10 +95,12 @@ export interface Fee {
   period_month: number;
   period_year: number;
   amount: number;
-  status: 'lunas' | 'belum_lunas' | 'sebagian';
+  status: 'lunas' | 'belum_lunas' | 'sebagian' | 'menunggu_verifikasi';
   paid_date?: string;
   payment_method?: 'tunai' | 'transfer' | 'qris';
   notes?: string;
+  payment_proof_note?: string;
+  submitted_at?: string;
 }
 
 export interface FinanceTransaction {
@@ -130,6 +132,10 @@ export interface ExamParticipant {
   target_belt: string;
   result: 'lulus' | 'tidak_lulus' | 'pending';
   status?: string;
+  score_kihon?: number;
+  score_kata?: number;
+  score_kumite?: number;
+  score?: number;
   score_notes?: string;
   grade?: string;
   notes?: string;

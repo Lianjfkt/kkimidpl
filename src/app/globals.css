@@ -498,43 +498,49 @@ body {
    NEUMORPHIC INPUTS, TEXTFIELDS & FORM CONTROLS
    ========================================================= */
 
-.neu-input,
-.m3-textfield-outlined,
-input[type="text"],
-input[type="email"],
-input[type="password"],
-input[type="number"],
-input[type="date"],
-input[type="tel"],
-select,
-textarea {
-  width: 100%;
-  padding: 12px 18px;
-  font-size: 0.875rem;
-  background-color: var(--neu-surface-low);
-  border: 1px solid var(--neu-border);
-  border-radius: var(--md-sys-shape-corner-medium);
-  color: var(--md-sys-color-on-surface);
-  box-shadow: var(--neu-shadow-pressed-sm);
-  outline: none;
-  transition: border-color 180ms var(--neu-ease-smooth),
-              box-shadow 180ms var(--neu-ease-smooth),
-              background-color 180ms var(--neu-ease-smooth);
+@layer base {
+  .neu-input,
+  .m3-textfield-outlined,
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="date"],
+  input[type="tel"],
+  select,
+  textarea {
+    width: 100%;
+    padding: 12px 18px;
+    font-size: 0.875rem;
+    background-color: var(--neu-surface-low);
+    border: 1px solid var(--neu-border);
+    border-radius: var(--md-sys-shape-corner-medium);
+    color: var(--md-sys-color-on-surface);
+    box-shadow: var(--neu-shadow-pressed-sm);
+    outline: none;
+    transition: border-color 180ms var(--neu-ease-smooth),
+                box-shadow 180ms var(--neu-ease-smooth),
+                background-color 180ms var(--neu-ease-smooth);
+  }
+
+  .neu-input:focus,
+  .m3-textfield-outlined:focus,
+  input[type="text"]:focus,
+  input[type="email"]:focus,
+  input[type="password"]:focus,
+  input[type="number"]:focus,
+  input[type="date"]:focus,
+  input[type="tel"]:focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--md-sys-color-primary);
+    background-color: var(--neu-surface);
+    box-shadow: var(--neu-shadow-pressed), 0 0 12px rgba(255, 82, 82, 0.22);
+  }
 }
 
-.neu-input:focus,
-.m3-textfield-outlined:focus,
-input[type="text"]:focus,
-input[type="email"]:focus,
-input[type="password"]:focus,
-input[type="number"]:focus,
-input[type="date"]:focus,
-input[type="tel"]:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--md-sys-color-primary);
-  background-color: var(--neu-surface);
-  box-shadow: var(--neu-shadow-pressed), 0 0 12px rgba(255, 82, 82, 0.22);
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* =========================================================
@@ -695,8 +701,7 @@ input:checked + .m3-switch-track .m3-switch-thumb {
    ========================================================= */
 
 /* Neumorphic Dialog Modal */
-.animate-m3-dialog-enter,
-.fixed.inset-0.z-50 > div {
+.animate-m3-dialog-enter {
   background-color: var(--neu-surface-high) !important;
   border: 1px solid var(--neu-border) !important;
   box-shadow: var(--neu-shadow-flat-lg), 0 20px 40px rgba(0, 0, 0, 0.5) !important;

@@ -21,6 +21,7 @@ import {
   StudentRangeBillingInfo,
 } from '@/lib/billingUtils';
 import { exportToExcel, exportToCSV } from '@/lib/exportUtils';
+import { DEFAULT_DOJO_SETTINGS, DojoSettings, fetchDojoSettings, getLocalDateString } from '@/lib/dojoSettings';
 
 function M3Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   if (!open) return null;
@@ -223,6 +224,48 @@ export default function OwnerFinance() {
     setIsModalOpen(false);
     setTxAmount(0); setTxDescription('');
     setEditingTx(null);
+    loadData();
+  };
+
+  const [dojoSettings, setDojoSettings] = useState<DojoSettings>(DEFAULT_DOJO_SETTINGS);
+
+  useEffect(() => {
+    fetchDojoSettings().then(setDojoSettings);
+  }, []);
+
+  const handleVerifyPaymentProof = async (fee: Fee) => {
+    const student = students.find((s) => s.id === fee.student_id);
+    const todayStr = getLocalDateString();
+    const { error } = await supabase
+      .from('fees')
+      .eq('id', fee.id)
+      .update({ status: 'lunas', paid_date: todayStr, payment_method: 'transfer' });
+
+    if (error) {
+      showToast('Gagal Verifikasi', error.message, 'error', '✕');
+      return;
+    }
+
+    await supabase.from('finance_transactions').insert({
+      type: 'pemasukan',
+      category: 'iuran',
+      amount: Number(fee.amount) || dojoSettings.default_monthly_fee,
+      transaction_date: todayStr,
+      description: `Iuran ${MONTH_NAMES[fee.period_month - 1] || fee.period_month} ${fee.period_year} - ${student?.full_name || 'Siswa'} (Verifikasi Transfer)`,
+      created_by: 'Owner',
+    });
+
+    if (student?.parent_id) {
+      await supabase.from('notifications').insert({
+        user_id: student.parent_id,
+        title: 'Pembayaran Iuran Diverifikasi',
+        message: `Pembayaran iuran ${student.full_name} periode ${MONTH_NAMES[fee.period_month - 1]} ${fee.period_year} telah diverifikasi & dinyatakan LUNAS.`,
+        type: 'iuran',
+        is_read: false,
+      });
+    }
+
+    showToast('Iuran Diverifikasi', `Pembayaran ${student?.full_name || 'siswa'} dinyatakan LUNAS.`, 'success', '✅');
     loadData();
   };
 
@@ -562,7 +605,7 @@ export default function OwnerFinance() {
   const activeStudents = students.filter((s) => s.status === 'active');
   const studentBillingList = useMemo(() => {
     return activeStudents.map((student) => {
-      const rangeBilling = calculateStudentRangeBilling(student.id, fees, billingMonthsRange, 20000, student.join_date);
+      const rangeBilling = calculateStudentRangeBilling(student.id, fees, billingMonthsRange, dojoSettings.default_monthly_fee || 20000, student.join_date);
       const attendanceStats = calculateStudentAttendanceStats(student.id, attendance, billingStartDate, billingEndDate);
       return {
         student,
@@ -1354,9 +1397,39 @@ export default function OwnerFinance() {
                 <div className="text-xs font-semibold px-3 py-1 rounded-full border border-[var(--neu-border)] flex items-center gap-1.5"
                   style={{ background: 'var(--neu-surface-low)', boxShadow: 'var(--neu-shadow-pressed-sm)', color: '#34d399' }}>
                   <span>🏦</span>
-                  <span>Rekening: <b>Bank JAGO 501072411966</b></span>
+                  <span>Rekening: <b>{dojoSettings.bank_name} {dojoSettings.bank_account_number}</b></span>
                 </div>
               </div>
+
+              {fees.filter(f => f.status === 'menunggu_verifikasi').length > 0 && (
+                <div className="px-6 py-3 border-b border-[var(--neu-border)] bg-amber-500/10 space-y-2">
+                  <p className="text-xs font-bold text-amber-400">
+                    ⏳ Menunggu Verifikasi Transfer ({fees.filter(f => f.status === 'menunggu_verifikasi').length})
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {fees.filter(f => f.status === 'menunggu_verifikasi').map(pf => {
+                      const st = students.find(s => s.id === pf.student_id);
+                      return (
+                        <div key={pf.id} className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--neu-surface)] border border-amber-500/30 text-xs">
+                          <span className="font-semibold" style={{ color: 'var(--md-sys-color-on-surface)' }}>
+                            {st?.full_name || 'Siswa'} ({MONTH_NAMES[pf.period_month - 1]} {pf.period_year})
+                          </span>
+                          {pf.payment_proof_note && (
+                            <span className="text-[11px] opacity-75">· {pf.payment_proof_note}</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyPaymentProof(pf)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer hover:opacity-90"
+                          >
+                            ✓ Verifikasi & Lunasi
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {loading ? (
                 <div className="p-6 space-y-3">{[1, 2, 3, 4].map((i) => <div key={i} className="h-14 animate-pulse rounded-[var(--md-sys-shape-corner-medium)]" style={{ background: 'var(--md-sys-color-surface-container)' }} />)}</div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import Link from 'next/link';
 import Navigation from '@/components/Navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { Student, Fee, Notification, BeltExam, Tournament, StudentPhysicalTest } from '@/lib/mockData';
@@ -473,21 +474,21 @@ export default function OrtuDashboard() {
             )}
           </div>
 
-          <div className="rounded-3xl h-fit border border-[var(--neu-border)]"
+          <div className="rounded-3xl h-fit border border-[var(--neu-border)] no-print"
             style={{ background: 'var(--neu-surface)', boxShadow: 'var(--neu-shadow-flat)', padding: '24px' }}>
             <h3 className="font-semibold text-base mb-4" style={{ color: 'var(--md-sys-color-on-surface)' }}>Info Pembayaran</h3>
             <p className="text-sm leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-              Iuran bulanan dapat dibayar tunai ke Sensai/Sempai di aula, atau transfer via QRIS/Rekening Bank Mandiri yang tertera di Rincian Iuran.
+              Iuran bulanan dapat dibayar tunai ke Sensai/Sempai di aula, atau transfer via rekening resmi dojo yang tertera di halaman Rincian Iuran.
             </p>
-            <a href="/ortu/fees" className="apple-btn w-full py-2.5 text-sm mt-5 block text-center rounded-2xl transition-all duration-200">
+            <Link href="/ortu/fees" className="apple-btn w-full py-2.5 text-sm mt-5 block text-center rounded-2xl transition-all duration-200">
               Lihat Rincian Iuran
-            </a>
+            </Link>
           </div>
         </div>
 
         {/* Upcoming events */}
         {(upcomingExams.length > 0 || upcomingTournaments.length > 0) && (
-          <div className="rounded-3xl border border-[var(--neu-border)]"
+          <div className="rounded-3xl border border-[var(--neu-border)] no-print"
             style={{ background: 'var(--neu-surface)', boxShadow: 'var(--neu-shadow-flat)', padding: '24px' }}>
             <h3 className="font-semibold text-base mb-4" style={{ color: 'var(--md-sys-color-on-surface)' }}>Jadwal Mendatang</h3>
             <div className="space-y-3">

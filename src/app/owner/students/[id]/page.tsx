@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Navigation from '@/components/Navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -57,8 +58,8 @@ export default function StudentDetailPage() {
 
         // Load related data in parallel, each independently
         const [feesRes, attRes, tournPartsRes, tournsRes, examPartsRes, examsRes, physicalTestsRes] = await Promise.all([
-          supabase.from('fees').eq('student_id', studentId).select('*'),
-          supabase.from('attendance_students').eq('student_id', studentId).select('*'),
+          supabase.from('fees').eq('student_id', studentId).order('period_year', { ascending: false }).order('period_month', { ascending: false }).select('*'),
+          supabase.from('attendance_students').eq('student_id', studentId).order('session_date', { ascending: false }).select('*'),
           supabase.from('tournament_participants').eq('student_id', studentId).select('*'),
           supabase.from('tournaments').select('*'),
           supabase.from('exam_participants').eq('student_id', studentId).select('*'),
@@ -158,11 +159,11 @@ export default function StudentDetailPage() {
   // Attendance rate
   const totalAtt = attendance.length;
   const hadirAtt = attendance.filter(a => a.status === 'hadir').length;
-  const attPct = totalAtt > 0 ? Math.round((hadirAtt / totalAtt) * 100) : 100;
+  const attPct = totalAtt > 0 ? Math.round((hadirAtt / totalAtt) * 100) : 0;
 
   // Physical assessment computation
   const latestTest = physicalTests[0] ?? null;
-  const attendanceRate = totalAtt > 0 ? Math.round((hadirAtt / totalAtt) * 100) : 0;
+  const attendanceRate = attPct;
   const physicalAssessment = latestTest
     ? calculatePhysicalAssessment(
         {
@@ -406,12 +407,12 @@ export default function StudentDetailPage() {
               <p className="text-xs opacity-60" style={{ color: 'var(--md-sys-color-on-surface)' }}>
                 Minta pelatih untuk input tes pertama di halaman Tes Fisik.
               </p>
-              <a
+              <Link
                 href="/owner/physical-tests"
                 className="apple-btn mt-2 py-2 px-5 text-xs font-semibold rounded-2xl inline-block"
               >
                 → Buka Halaman Tes Fisik
-              </a>
+              </Link>
             </div>
           ) : physicalAssessment ? (
             <div className="space-y-6">

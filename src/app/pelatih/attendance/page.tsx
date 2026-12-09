@@ -5,6 +5,7 @@ import Navigation from '@/components/Navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { Student, ClassSession, StudentAttendance, Coach } from '@/lib/mockData';
 import { useSearchParams } from 'next/navigation';
+import { getLocalDateString } from '@/lib/dojoSettings';
 
 function M3Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   if (!open) return null;
@@ -37,7 +38,8 @@ function AttendanceFormContent() {
 
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [selectedClassId, setSelectedClassId] = useState(classId);
-  const [sessionDate, setSessionDate] = useState(new Date().toISOString().split('T')[0]);
+  const [sessionDate, setSessionDate] = useState(() => getLocalDateString());
+  const [leaveRequests, setLeaveRequests] = useState<{ id: string; student_id: string; reason_type: 'izin' | 'sakit'; notes?: string }[]>([]);
   const [allStudents, setAllStudents] = useState<Student[]>([]);
   const [enrollments, setEnrollments] = useState<any[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -159,11 +161,20 @@ function AttendanceFormContent() {
     if (!selectedClassId || !sessionDate || students.length === 0) return;
 
     const fetchExistingAttendance = async () => {
-      const { data: existing, error } = await supabase
-        .from('attendance_students')
-        .eq('class_id', selectedClassId)
-        .eq('session_date', sessionDate)
-        .select('student_id, status');
+      const [{ data: existing, error }, { data: leaves }] = await Promise.all([
+        supabase
+          .from('attendance_students')
+          .eq('class_id', selectedClassId)
+          .eq('session_date', sessionDate)
+          .select('student_id, status'),
+        supabase
+          .from('leave_requests')
+          .eq('request_date', sessionDate)
+          .select('id, student_id, reason_type, notes'),
+      ]);
+
+      const activeLeaves = (leaves || []) as { id: string; student_id: string; reason_type: 'izin' | 'sakit'; notes?: string }[];
+      setLeaveRequests(activeLeaves);
 
       if (error) {
         console.error('Error fetching existing attendance:', error);
@@ -172,20 +183,18 @@ function AttendanceFormContent() {
 
       if (existing && existing.length > 0) {
         const loadedStates: Record<string, 'hadir' | 'izin' | 'sakit' | 'alpha'> = {};
-        // Default to 'hadir' for all enrolled students
         students.forEach((s) => {
           loadedStates[s.id] = 'hadir';
         });
-        // Override with database status
         existing.forEach((record: any) => {
           loadedStates[record.student_id] = record.status;
         });
         setAttendanceState(loadedStates);
       } else {
-        // Reset to default 'hadir' if no records are found in database
         const resetStates: Record<string, 'hadir' | 'izin' | 'sakit' | 'alpha'> = {};
         students.forEach((s) => {
-          resetStates[s.id] = 'hadir';
+          const req = activeLeaves.find((l) => l.student_id === s.id);
+          resetStates[s.id] = req ? req.reason_type : 'hadir';
         });
         setAttendanceState(resetStates);
       }
@@ -355,6 +364,26 @@ function AttendanceFormContent() {
           </div>
         </div>
 
+        {/* Leave Requests Banner from Parents */}
+        {leaveRequests.length > 0 && (
+          <div className="rounded-2xl p-4 border border-amber-500/30 bg-amber-500/10 space-y-1.5">
+            <p className="text-xs font-bold text-amber-400">
+              📩 Pengajuan Izin / Sakit dari Orang Tua ({sessionDate})
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {leaveRequests.map((lr) => {
+                const st = allStudents.find((s) => s.id === lr.student_id);
+                return (
+                  <span key={lr.id} className="text-xs px-3 py-1 rounded-xl bg-[var(--neu-surface)] border border-[var(--neu-border)]">
+                    <b>{st?.full_name || 'Siswa'}</b>: <span className="uppercase font-semibold">{lr.reason_type}</span>
+                    {lr.notes ? ` — "${lr.notes}"` : ''}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Student Grid */}
         <div className="rounded-3xl border border-[var(--neu-border)] p-6"
           style={{ background: 'var(--neu-surface)', boxShadow: 'var(--neu-shadow-flat)' }}>
@@ -497,7 +526,7 @@ function AttendanceFormContent() {
         </p>
         <div className="flex justify-end space-x-2">
           <button type="button" onClick={() => setShowDuplicateDialog(false)} className="apple-btn-secondary text-sm px-4 py-2 cursor-pointer">Batal</button>
-          <button type="button" onClick={performSubmit} className="apple-btn text-sm px-4 py-2 cursor-pointer" style={{ background: 'linear-gradient(145deg, #e53935, #b71c1c)' }}>Timpah Data</button>
+          <button type="button" onClick={performSubmit} className="apple-btn text-sm px-4 py-2 cursor-pointer" style={{ background: 'linear-gradient(145deg, #e53935, #b71c1c)' }}>Timpa Data</button>
         </div>
       </M3Dialog>
     </div>

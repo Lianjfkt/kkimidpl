@@ -111,7 +111,8 @@ export default function ReportsPage() {
       'Spesialisasi',
     ];
 
-    const rows = students.map((s) => [
+    const activeOnly = students.filter((s) => s.status === 'active');
+    const rows = activeOnly.map((s) => [
       s.id,
       s.full_name,
       s.nik || '-',

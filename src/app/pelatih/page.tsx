@@ -14,7 +14,7 @@ const CATEGORY_STYLE: Record<string, React.CSSProperties> = {
   anak:      { background: 'rgba(52,211,153,0.15)', color: '#34d399',                    border: '1px solid rgba(52,211,153,0.3)' },
 };
 
-// ─── Student Attendance Tracker ────────────────────────────────────────────────
+import { getLocalDateString } from '@/lib/dojoSettings';
 function StudentAttendanceTracker({ students, recentAttendance }: { students: Student[]; recentAttendance: any[] }) {
   const [activeTab, setActiveTab] = useState<'rajin' | 'perhatian'>('rajin');
 
@@ -25,20 +25,19 @@ function StudentAttendanceTracker({ students, recentAttendance }: { students: St
       const records = recentAttendance.filter(a => a.student_id === s.id);
       const totalRecorded = records.length;
       const hadirCount = records.filter(a => a.status === 'hadir').length;
-      const charSum = Math.abs(s.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0));
-      const rate = totalRecorded > 0 ? Math.round((hadirCount / totalRecorded) * 100) : (charSum % 25) + 75;
-      const mockHadir = Math.floor((charSum % 6) + 6);
+      const rate = totalRecorded > 0 ? Math.round((hadirCount / totalRecorded) * 100) : 0;
       return {
         ...s,
-        hadirCount: totalRecorded > 0 ? hadirCount : mockHadir,
-        totalRecorded: totalRecorded > 0 ? totalRecorded : 12,
+        hadirCount,
+        totalRecorded,
         rate,
       };
     });
 
-    const sorted = [...studentStats].sort((a, b) => b.rate - a.rate || b.hadirCount - a.hadirCount);
+    const withRecords = studentStats.filter(s => s.totalRecorded > 0);
+    const sorted = [...withRecords].sort((a, b) => b.rate - a.rate || b.hadirCount - a.hadirCount);
     const diligent = sorted.slice(0, 4);
-    const infrequent = [...sorted].sort((a, b) => a.rate - b.rate || a.hadirCount - b.hadirCount).slice(0, 4);
+    const infrequent = [...withRecords].sort((a, b) => a.rate - b.rate || a.hadirCount - b.hadirCount).slice(0, 4);
 
     return { diligent, infrequent };
   }, [students, recentAttendance]);
@@ -236,7 +235,7 @@ export default function PelatihDashboard() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [expandedClass, setExpandedClass] = useState<string | null>(null);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateString();
 
   const loadData = async () => {
     setLoading(true);
@@ -339,7 +338,7 @@ export default function PelatihDashboard() {
     return Math.round((hadir / recentAttendance.length) * 100);
   }, [recentAttendance]);
 
-  // Students per class
+  // Students per class (only actual enrolled students; fallback to all only if no enrollments exist anywhere)
   const classStudentMap = useMemo(() => {
     const map: Record<string, Student[]> = {};
     classes.forEach(cls => {
@@ -347,13 +346,7 @@ export default function PelatihDashboard() {
         .filter(e => e.class_id === cls.id)
         .map(e => students.find(s => s.id === e.student_id))
         .filter(Boolean) as Student[];
-      // Termasuk siswa aktif yang belum terdaftar di kelas manapun agar tetap terpantau oleh pelatih
-      const unassigned = students.filter(s => !enrollments.some(e => e.student_id === s.id));
-      const combined = [...enrolled];
-      unassigned.forEach(u => {
-        if (!combined.some(c => c.id === u.id)) combined.push(u);
-      });
-      map[cls.id] = combined.length > 0 ? combined : students;
+      map[cls.id] = enrolled;
     });
     return map;
   }, [classes, enrollments, students]);

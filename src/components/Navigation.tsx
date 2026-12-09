@@ -328,7 +328,11 @@ export default function Navigation({ children }: NavigationProps) {
           <div className="flex items-center space-x-3.5">
             <NotificationBell />
             <button
-              onClick={signOut}
+              onClick={() => {
+                if (window.confirm('Keluar dari akun Anda?')) {
+                  signOut();
+                }
+              }}
               className="md:hidden text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-error)] px-3 py-1.5 rounded-full transition-transform active:scale-95"
               style={{
                 backgroundColor: 'var(--neu-surface)',
@@ -353,7 +357,7 @@ export default function Navigation({ children }: NavigationProps) {
           className="md:hidden fixed bottom-0 left-0 right-0 h-18 bg-[var(--neu-surface)] border-t border-[var(--neu-border)] flex justify-around items-center z-50 px-2 pb-safe shadow-[0_-6px_25px_rgba(0,0,0,0.4)]"
         >
           {primaryLinks.map((link) => {
-            const isActive = pathname === link.href;
+            const isActive = pathname === link.href || (link.href === '/pelatih/physical-tests' && pathname.includes('physical-tests'));
             return (
               <Link
                 key={link.href}
@@ -471,9 +475,13 @@ export default function Navigation({ children }: NavigationProps) {
         {/* Mobile secondary sheet drawer */}
         {mobileMenuOpen && secondaryLinks.length > 0 && (
           <div 
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigasi Lengkap"
             className="fixed inset-0 z-50 md:hidden flex flex-col justify-end" 
             style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)' }} 
             onClick={() => setMobileMenuOpen(false)}
+            onKeyDown={(e) => { if (e.key === 'Escape') setMobileMenuOpen(false); }}
           >
             <div
               className="rounded-t-[36px] p-6 space-y-4 animate-fade-in"
