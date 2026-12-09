@@ -431,6 +431,16 @@ export default function OrtuDashboard() {
                         </p>
                       </div>
                     )}
+
+                    <div className="pt-1 flex justify-end">
+                      <Link
+                        href="/ortu/history?tab=fisik"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--neu-border)] transition-all hover:opacity-90"
+                        style={{ background: 'var(--neu-accent-grad)', color: '#fff', boxShadow: 'var(--neu-shadow-accent)' }}
+                      >
+                        📈 Lihat Riwayat &amp; Grafik Perkembangan →
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>

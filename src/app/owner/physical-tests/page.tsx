@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Navigation from '@/components/Navigation';
 import PhysicalRadarChart from '@/components/PhysicalRadarChart';
 import PhysicalProgressChart, { PhysicalTestRecordItem } from '@/components/PhysicalProgressChart';
+import PhysicalHistoryTable from '@/components/PhysicalHistoryTable';
 import {
   calculatePhysicalAssessment,
   getAgeCategory,
@@ -314,6 +315,7 @@ export default function OwnerPhysicalTestsPage() {
           skipping_sec: h.skipping_sec,
           split_front_cm: h.split_front_cm,
           split_side_cm: h.split_side_cm,
+          notes: h.notes,
         }));
         setInspectHistory(formatted);
       }
@@ -1436,8 +1438,27 @@ export default function OwnerPhysicalTestsPage() {
               </div>
             )}
 
-            {/* Close Button */}
-            <div className="flex justify-end pt-2">
+            {/* Chronological History Table */}
+            {!loadingHistory && inspectHistory.length > 0 && (
+              <div
+                className="p-4 rounded-2xl border border-[var(--neu-border)]"
+                style={{ backgroundColor: 'var(--neu-surface)' }}
+              >
+                <PhysicalHistoryTable
+                  title={`Log Riwayat Tes Fisik — ${inspectStudent.full_name}`}
+                  records={inspectHistory}
+                />
+              </div>
+            )}
+
+            {/* Close & Detail Buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <Link
+                href={`/owner/students/${inspectStudent.id}`}
+                className="apple-btn px-4 py-2.5 text-xs font-bold rounded-xl inline-flex items-center gap-1.5"
+              >
+                Buka Profil Lengkap Siswa <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
               <button
                 type="button"
                 onClick={() => setInspectStudent(null)}

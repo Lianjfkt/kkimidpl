@@ -14,6 +14,7 @@ export interface PhysicalTestRecordItem {
   skipping_sec?: number;
   split_front_cm?: number;
   split_side_cm?: number;
+  notes?: string;
 }
 
 export interface PhysicalProgressChartProps {

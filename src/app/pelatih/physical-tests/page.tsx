@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import Navigation from '@/components/Navigation';
 import PhysicalRadarChart from '@/components/PhysicalRadarChart';
 import PhysicalProgressChart, { PhysicalTestRecordItem } from '@/components/PhysicalProgressChart';
+import PhysicalHistoryTable from '@/components/PhysicalHistoryTable';
 import {
   calculatePhysicalAssessment,
   getAgeCategory,
@@ -108,7 +109,7 @@ const DEFAULT_METRICS: PhysicalMetricsInput = {
   split_side_cm: 0,
 };
 
-type ViewMode = 'assessment' | 'mat_tools' | 'leaderboard';
+type ViewMode = 'assessment' | 'mat_tools' | 'leaderboard' | 'history';
 type LeaderboardTab = 'general' | 'speed' | 'skipping' | 'split' | 'core';
 type MetricCopyTarget = 'push_up_30s' | 'sit_up_30s' | 'punches_30s' | 'kicks_30s';
 
@@ -283,6 +284,7 @@ export default function PelatihPhysicalTestsPage() {
             skipping_sec: h.skipping_sec,
             split_front_cm: h.split_front_cm,
             split_side_cm: h.split_side_cm,
+            notes: h.notes,
           }));
           setStudentHistory(formattedHistory);
         }
@@ -727,6 +729,22 @@ export default function PelatihPhysicalTestsPage() {
               }
             >
               🏆 Leaderboard
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('history')}
+              className={`flex-1 md:flex-initial px-4 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
+                viewMode === 'history'
+                  ? 'text-white shadow-md'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
+              }`}
+              style={
+                viewMode === 'history'
+                  ? { background: 'var(--neu-accent-grad)', boxShadow: 'var(--neu-shadow-accent)' }
+                  : {}
+              }
+            >
+              📈 Riwayat Siswa
             </button>
           </div>
         </div>
@@ -1488,13 +1506,23 @@ export default function PelatihPhysicalTestsPage() {
               {/* Past History Chart of Selected Student */}
               {studentHistory.length > 0 && (
                 <div
-                  className="rounded-3xl p-4 border border-[var(--neu-border)]"
+                  className="rounded-3xl p-4 border border-[var(--neu-border)] space-y-4"
                   style={{ background: 'var(--neu-surface)', boxShadow: 'var(--neu-shadow-flat)' }}
                 >
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
-                    Riwayat Tes Fisik {selectedStudent?.full_name}
-                  </h4>
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                      Riwayat Tes Fisik {selectedStudent?.full_name}
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('history')}
+                      className="text-[11px] font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
+                    >
+                      Lihat Detail Lengkap →
+                    </button>
+                  </div>
                   <PhysicalProgressChart records={studentHistory} />
+                  <PhysicalHistoryTable records={studentHistory} title="" compact={true} />
                 </div>
               )}
             </div>
@@ -1684,17 +1712,30 @@ export default function PelatihPhysicalTestsPage() {
                           </div>
 
                           {student && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedStudent(student);
-                                setViewMode('assessment');
-                              }}
-                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--neu-border)] bg-[var(--neu-surface)] hover:text-white active:scale-95 transition-all text-gray-300"
-                              title="Pilih dan Uji Siswa Ini"
-                            >
-                              Uji ➔
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedStudent(student);
+                                  setViewMode('history');
+                                }}
+                                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--neu-border)] bg-[var(--neu-surface)] hover:text-white active:scale-95 transition-all text-gray-300 cursor-pointer"
+                                title="Lihat Riwayat & Perkembangan Siswa"
+                              >
+                                📈
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedStudent(student);
+                                  setViewMode('assessment');
+                                }}
+                                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--neu-border)] bg-[var(--neu-surface)] hover:text-white active:scale-95 transition-all text-gray-300 cursor-pointer"
+                                title="Pilih dan Uji Siswa Ini"
+                              >
+                                Uji ➔
+                              </button>
+                            </div>
                           )}
                         </div>
                       </div>
@@ -1703,6 +1744,145 @@ export default function PelatihPhysicalTestsPage() {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* ─── VIEW 4: RIWAYAT & PERKEMBANGAN SISWA ────────────────────────── */}
+        {viewMode === 'history' && (
+          <div className="space-y-6">
+            {/* Student Selector Card */}
+            <div
+              className="rounded-3xl p-5 border border-[var(--neu-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              style={{ background: 'var(--neu-surface)', boxShadow: 'var(--neu-shadow-flat)' }}
+            >
+              <div className="flex-1 space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-400">
+                  Pilih Siswa untuk Melihat Riwayat &amp; Perkembangan
+                </label>
+                <select
+                  value={selectedStudent?.id || ''}
+                  onChange={(e) => {
+                    const found = students.find(s => s.id === e.target.value);
+                    if (found) setSelectedStudent(found);
+                  }}
+                  className="w-full sm:max-w-md px-4 py-2.5 rounded-2xl text-sm font-semibold border border-[var(--neu-border)] bg-[var(--neu-surface-low)] text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
+                >
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.full_name} — Sabuk {s.current_belt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {selectedStudent && (
+                <div className="flex items-center gap-3">
+                  <div className="text-right hidden sm:block">
+                    <p className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                      {selectedStudent.full_name}
+                    </p>
+                    <p className="text-[11px] text-gray-400 capitalize">
+                      Kategori {getAgeCategory(selectedStudent.dob)} · {studentHistory.length}x Tes Fisik
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('assessment')}
+                    className="px-4 py-2.5 rounded-2xl text-xs font-bold text-white cursor-pointer transition-all hover:opacity-90"
+                    style={{ background: 'var(--neu-accent-grad)', boxShadow: 'var(--neu-shadow-accent)' }}
+                  >
+                    📝 Input Tes Baru
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* History Content */}
+            {!selectedStudent ? (
+              <div
+                className="rounded-3xl p-12 text-center border border-[var(--neu-border)]"
+                style={{ background: 'var(--neu-surface)' }}
+              >
+                <p className="text-sm text-gray-400">Pilih siswa terlebih dahulu untuk melihat riwayat tes fisik.</p>
+              </div>
+            ) : studentHistory.length === 0 ? (
+              <div
+                className="rounded-3xl p-12 text-center border border-[var(--neu-border)] space-y-3"
+                style={{ background: 'var(--neu-surface)' }}
+              >
+                <span className="text-4xl block">⚡</span>
+                <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                  Belum ada riwayat tes fisik untuk {selectedStudent.full_name}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('assessment')}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
+                  style={{ background: 'var(--neu-accent-grad)' }}
+                >
+                  Mulai Tes Pertama →
+                </button>
+              </div>
+            ) : (
+              (() => {
+                const latest = studentHistory[studentHistory.length - 1];
+                const latestAssessment = calculatePhysicalAssessment(
+                  {
+                    push_up_30s: latest.push_up_30s ?? 0,
+                    sit_up_30s: latest.sit_up_30s ?? 0,
+                    punches_30s: latest.punches_30s ?? 0,
+                    kicks_30s: latest.kicks_30s ?? 0,
+                    skipping_sec: latest.skipping_sec ?? 0,
+                    split_front_cm: latest.split_front_cm ?? 0,
+                    split_side_cm: latest.split_side_cm ?? 0,
+                  },
+                  studentAttendanceRate,
+                  selectedStudent.dob,
+                  selectedStudent.current_belt
+                );
+
+                return (
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+                      <div
+                        className="rounded-3xl p-5 border border-[var(--neu-border)] flex flex-col items-center"
+                        style={{ background: 'var(--neu-surface)', boxShadow: 'var(--neu-shadow-flat)' }}
+                      >
+                        <div className="w-full flex items-center justify-between pb-2 mb-2 border-b border-[var(--neu-border)] text-xs">
+                          <span className="font-bold text-[var(--md-sys-color-on-surface)]">
+                            Radar 6 Dimensi (Tes Terakhir)
+                          </span>
+                          <span className="text-gray-400 text-[11px]">
+                            Target Sabuk: {selectedStudent.current_belt}
+                          </span>
+                        </div>
+                        <PhysicalRadarChart dimensions={latestAssessment.radarDimensions} size={320} />
+                      </div>
+
+                      <div
+                        className="rounded-3xl p-5 border border-[var(--neu-border)] flex flex-col"
+                        style={{ background: 'var(--neu-surface)', boxShadow: 'var(--neu-shadow-flat)' }}
+                      >
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
+                          Grafik Tren Perkembangan Skor
+                        </h4>
+                        <PhysicalProgressChart records={studentHistory} />
+                      </div>
+                    </div>
+
+                    <div
+                      className="rounded-3xl p-5 border border-[var(--neu-border)]"
+                      style={{ background: 'var(--neu-surface)', boxShadow: 'var(--neu-shadow-flat)' }}
+                    >
+                      <PhysicalHistoryTable
+                        title={`Log Lengkap Tes Fisik — ${selectedStudent.full_name}`}
+                        records={studentHistory}
+                      />
+                    </div>
+                  </div>
+                );
+              })()
+            )}
           </div>
         )}
       </div>
