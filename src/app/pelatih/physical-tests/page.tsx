@@ -153,7 +153,6 @@ export default function PelatihPhysicalTestsPage() {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [studentSearch, setStudentSearch] = useState('');
   const [studentAttendanceRate, setStudentAttendanceRate] = useState<number>(0);
-  const [studentHistory, setStudentHistory] = useState<PhysicalTestRecordItem[]>([]);
   const [allTests, setAllTests] = useState<RawPhysicalTest[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -238,17 +237,39 @@ export default function PelatihPhysicalTestsPage() {
     loadInitialData();
   }, [loadInitialData]);
 
-  // ─── Load Selected Student History & Attendance ──────────────────────────────
+  // ─── Derive Selected Student History Instantly from allTests ─────────────────
+  const studentHistory: PhysicalTestRecordItem[] = useMemo(() => {
+    if (!selectedStudent) return [];
+    return allTests
+      .filter((t) => t.student_id === selectedStudent.id)
+      .sort((a, b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime())
+      .map((h) => ({
+        id: h.id,
+        test_date: h.test_date,
+        total_score: Number(h.total_score) || 0,
+        grade: h.grade || 'C',
+        push_up_30s: h.push_up_30s,
+        sit_up_30s: h.sit_up_30s,
+        punches_30s: h.punches_30s,
+        kicks_30s: h.kicks_30s,
+        skipping_sec: h.skipping_sec,
+        split_front_cm: h.split_front_cm,
+        split_side_cm: h.split_side_cm,
+        notes: h.notes,
+      }));
+  }, [allTests, selectedStudent]);
+
+  // ─── Load Selected Student Attendance ────────────────────────────────────────
   useEffect(() => {
     if (!selectedStudent) return;
     setMetrics(DEFAULT_METRICS);
     setNotes('');
+    setStudentAttendanceRate(0);
 
     let isMounted = true;
 
-    async function fetchStudentDetails() {
+    async function fetchStudentAttendance() {
       try {
-        // Attendance rate
         const { data: attData } = await supabase
           .from('attendance_students')
           .select('status')
@@ -263,37 +284,12 @@ export default function PelatihPhysicalTestsPage() {
             setStudentAttendanceRate(0);
           }
         }
-
-        // Test history for this student
-        const { data: historyData } = await supabase
-          .from('student_physical_tests')
-          .select('*')
-          .eq('student_id', selectedStudent!.id)
-          .order('test_date', { ascending: true });
-
-        if (isMounted && historyData) {
-          const formattedHistory: PhysicalTestRecordItem[] = historyData.map((h: any) => ({
-            id: h.id,
-            test_date: h.test_date,
-            total_score: Number(h.total_score) || 0,
-            grade: h.grade || 'C',
-            push_up_30s: h.push_up_30s,
-            sit_up_30s: h.sit_up_30s,
-            punches_30s: h.punches_30s,
-            kicks_30s: h.kicks_30s,
-            skipping_sec: h.skipping_sec,
-            split_front_cm: h.split_front_cm,
-            split_side_cm: h.split_side_cm,
-            notes: h.notes,
-          }));
-          setStudentHistory(formattedHistory);
-        }
       } catch (err) {
-        console.error('Error fetching student history:', err);
+        console.error('Error fetching student attendance:', err);
       }
     }
 
-    fetchStudentDetails();
+    fetchStudentAttendance();
 
     return () => {
       isMounted = false;
@@ -490,24 +486,9 @@ export default function PelatihPhysicalTestsPage() {
         text: `Asesmen fisik ${selectedStudent.full_name} berhasil disimpan! (Skor: ${assessment.totalScore}, Grade: ${assessment.grade})`,
       });
 
-      // Append to student history immediately
+      // Update allTests immediately so history & leaderboard reflect the new test
       if (data) {
-        setStudentHistory((prev) => [
-          ...prev,
-          {
-            id: data.id,
-            test_date: data.test_date,
-            total_score: Number(data.total_score) || 0,
-            grade: data.grade || 'C',
-            push_up_30s: data.push_up_30s,
-            sit_up_30s: data.sit_up_30s,
-            punches_30s: data.punches_30s,
-            kicks_30s: data.kicks_30s,
-            skipping_sec: data.skipping_sec,
-            split_front_cm: data.split_front_cm,
-            split_side_cm: data.split_side_cm,
-          },
-        ]);
+        setAllTests((prev) => [data as RawPhysicalTest, ...prev]);
       }
 
       await loadLeaderboardData();

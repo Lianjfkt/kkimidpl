@@ -291,39 +291,28 @@ export default function OwnerPhysicalTestsPage() {
     }
   }, [testedEvaluations, lbCategory]);
 
-  // ─── Modal Inspection: Load Student History ─────────────────────────────────
-  const openStudentInspection = async (student: Student) => {
+  // ─── Modal Inspection: Load Student History Instantly from allTests ─────────
+  const openStudentInspection = (student: Student) => {
     setInspectStudent(student);
-    setLoadingHistory(true);
-    try {
-      const { data } = await supabase
-        .from('student_physical_tests')
-        .select('*')
-        .eq('student_id', student.id)
-        .order('test_date', { ascending: true });
-
-      if (data) {
-        const formatted: PhysicalTestRecordItem[] = data.map((h: any) => ({
-          id: h.id,
-          test_date: h.test_date,
-          total_score: Number(h.total_score) || 0,
-          grade: h.grade || 'C',
-          push_up_30s: h.push_up_30s,
-          sit_up_30s: h.sit_up_30s,
-          punches_30s: h.punches_30s,
-          kicks_30s: h.kicks_30s,
-          skipping_sec: h.skipping_sec,
-          split_front_cm: h.split_front_cm,
-          split_side_cm: h.split_side_cm,
-          notes: h.notes,
-        }));
-        setInspectHistory(formatted);
-      }
-    } catch (err) {
-      console.error('Error fetching student inspection history:', err);
-    } finally {
-      setLoadingHistory(false);
-    }
+    setLoadingHistory(false);
+    const formatted: PhysicalTestRecordItem[] = allTests
+      .filter((t) => t.student_id === student.id)
+      .sort((a, b) => new Date(a.test_date).getTime() - new Date(b.test_date).getTime())
+      .map((h) => ({
+        id: h.id,
+        test_date: h.test_date,
+        total_score: Number(h.total_score) || 0,
+        grade: h.grade || 'C',
+        push_up_30s: h.push_up_30s,
+        sit_up_30s: h.sit_up_30s,
+        punches_30s: h.punches_30s,
+        kicks_30s: h.kicks_30s,
+        skipping_sec: h.skipping_sec,
+        split_front_cm: h.split_front_cm,
+        split_side_cm: h.split_side_cm,
+        notes: h.notes,
+      }));
+    setInspectHistory(formatted);
   };
 
   const selectedEvaluation = useMemo(() => {
